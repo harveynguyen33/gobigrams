@@ -112,7 +112,11 @@ const good = fixtures.filter((f) => !f.startsWith('bad-')).map((f) => ({name: f.
 const bad = fixtures.filter((f) => f.startsWith('bad-')).map((f) => ({name: f.replace(/\.gobi$/, ''), text: readFileSync(join(FIXTURE_DIR, f), 'utf8')}));
 
 console.log(`  ..   fixtures: ${good.length} good / ${bad.length} bad`);
-ok('C2a the corpus has the expected shape (26 good / 7 bad)', good.length === 26 && bad.length === 7);
+/* The corpus belongs to the CORE (packages/gobi/test/corpus/gobi); the P1–P7 rounds grew it.
+ * Measured 2026-12-14 with `ls *.gobi | wc -l` in that dir: 43 files = 35 good / 8 bad
+ * (was 26/7 when this line was written). The assertion stays EXACT — equal counts, both sides —
+ * it just follows the corpus instead of remembering an old size. */
+ok('C2a the corpus has the expected shape (35 good / 8 bad)', good.length === 35 && bad.length === 8);
 
 const svgOf = (html) => {
   const open = html.indexOf('<svg');
