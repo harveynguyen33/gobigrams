@@ -28,6 +28,11 @@ import {rotateSvgTransform} from '../rotation';
 import {buildSceneSync as sceneSync, type Scene, type SceneNode, type SceneTextRow, type Bounds} from './exportScene';
 import {shapeLineToSvg, type OutlineShaper} from './textOutline';
 import {noteMarkup, mixHex} from './noteMarkup';
+import {INTERACTIVE_ID_OK, arPeerMap, interactiveStyleBlock} from './interactiveHover';
+import {plateBefore} from './plateRect';
+import {stampFigureRoles} from './figureThemes';
+import {bgRectMarkup} from './rootFrame'; /* ROUND AH (t_6907d6ea) — the root bg rect, extracted so the transparent option does not grow this capped file */
+import {esc, escAttr, textLine, tableMarkup} from './tableMarkup'; /* P2 HARD-CAP EXTRACTION (t_31ef825c) — the table markup + its text line moved verbatim out of this capped file */
 
 /** One measured text ROW's font — read off that row's own live element.
  *  AR-11: the canvas sets a DIFFERENT family per row (`.node-title` →
@@ -39,6 +44,10 @@ export type RowFont = {
   weight: number;
   /** px, already normalised (`normal` → 0). */
   spacing: number;
+  /** ROUND-AB item 1 — the ladder supplies a per-row fill (the token's
+   *  literal value). DOM-measured rows leave it unset, so the emitter keeps
+   *  its existing fill rule verbatim for them. */
+  fill?: string;
 };
 
 /** A measured text block, relative to its node's top-left corner.
@@ -183,15 +192,18 @@ export type ExportInput = {
   /** ROUND AZ — the embedded-font CSS (base64 woff2 @font-face), threaded
    *  into EmitCtx so emitSvg inlines it in <defs><style>. */
   fontEmbedCss?: string;
+  /** ROUND-AB item 4 — EDGE IDENTITY (opt-in, DEFAULT ON from the headless
+   *  renderer): stamp `data-ar-edge="source target"` on every edge path so the
+   *  file names its endpoints. DOM exports keep it OFF unless asked — their
+   *  bytes are corpus-pinned. */
+  edgeIdentity?: boolean;
+  /** ROUND-AB item 3 — INTERACTIVE LAYER (opt-in, the renderGobiSvg door):
+   *  adds the hover <style> block to the file. The .gobi stays ONE static
+   *  document — no script, no foreignObject — and DOM exports keep it OFF
+   *  (their bytes are corpus-pinned). */
+  interactive?: boolean;
+  background?: 'none'; /* ROUND AH (t_6907d6ea): 'none' omits the root bg rect — transparent export; absent = today's opaque file */
 };
-
-/* ------------------------------------------------------------------ utils */
-
-const esc = (s: unknown): string =>
-  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-const escAttr = (s: unknown): string =>
-  esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const num = (v: unknown): number | null =>
   typeof v === 'number' && isFinite(v) ? v : null;
@@ -575,6 +587,11 @@ function estimateTextWidth(text: string, o: {size: number; spacing?: number}): n
  *  every import site (textMetrics) still reads one home. */
 import {wrapText} from './textWrap';
 export {wrapText};
+/* P6 (t_d96961b5) — marker minting + the string hash moved to edgeMarkers.ts
+ * (hard-cap extraction); the lane band's owner rail paints below in the
+ * group loop through this file's own markup calls. */
+import {makeMarkerId, hashStr} from './edgeMarkers';
+import {GOBI_LANE_RAIL} from '../../gobiLanes';
 
 /** Max lines a text row may occupy inside the node box — the exporter's twin
  *  of the live canvas' clip: `.node-body { overflow: hidden; max-height: 100% }`
@@ -599,29 +616,6 @@ function tokenStyle(tokens: Record<string, string>): string {
   return `<style>\n  :root, svg {\n${lines}\n  }\n</style>`;
 }
 
-/** One `<text>` line with explicit paint attributes (crisp + selectable —
- *  the whole point of replacing the HTML clone). AR-11 — `family` is the
- *  row's MEASURED family (never a constant); the root svg's inherited
- *  font-family covers rows emitted without one. */
-function textLine(
-  x: number, y: number, content: string,
-  o: {size: number; weight: number; fill: string; anchor?: string; spacing?: string; opacity?: string; family?: string; halo?: string},
-): string {
-  const a = [
-    `x="${x}"`, `y="${y}"`,
-    `font-size="${o.size}"`, `font-weight="${o.weight}"`,
-    /* GOBI-TEXT3 — the halo: `paint-order="stroke"` paints the stroke FIRST and
-       the fill over it, so a 2px stroke reads as a 1px ring outside every glyph
-       — the SVG stand-in for `.edge-label.lb-none`'s `text-shadow` in --bg. */
-    `fill="${escAttr(o.fill)}"`,
-    o.halo ? `stroke="${escAttr(o.halo)}" stroke-width="2" stroke-linejoin="round" paint-order="stroke"` : '',
-    o.family ? `font-family="${escAttr(o.family)}"` : '',
-    o.anchor && o.anchor !== 'start' ? `text-anchor="${o.anchor}"` : '',
-    o.spacing ? `letter-spacing="${o.spacing}"` : '',
-    o.opacity ? `opacity="${o.opacity}"` : '',
-  ].filter(Boolean).join(' ');
-  return `<text ${a}>${esc(content)}</text>`;
-}
 
 /** The node's text block: kicker / title / sub / metric stacked inside the
  *  measured box. Title uses the measurer's dominant size/weight/fill.
@@ -676,7 +670,9 @@ function nodeText(
       : yTitleStart - 15;
     lines.push(textLine(runOf('kicker'), yKick, String(d.kicker).toUpperCase(), {
       size: kickerFont?.size ?? 9.5, weight: kickerFont?.weight ?? 500,
-      fill: t.fill || dim, spacing: String(kickerFont?.spacing ?? 1.1),
+      /* ROUND-AB item 1 — a ladder row carries its own fill (the token's
+         literal value); DOM-measured rows stay on the legacy `t.fill || dim`. */
+      fill: kickerFont?.fill || t.fill || dim, spacing: String(kickerFont?.spacing ?? 1.1),
       family: kickerFont?.family,
     }));
     y = Math.max(y, yKick + 15);
@@ -721,14 +717,18 @@ function nodeText(
     y = topOf('sub', lineHeight);
     lines.push(textLine(runOf('sub'), y, String(d.sub), {
       size: subFont?.size ?? 11.5, weight: subFont?.weight ?? 450,
-      fill: dim, family: subFont?.family,
+      fill: subFont?.fill || dim, family: subFont?.family,
+      spacing: subFont?.spacing ? String(subFont?.spacing) : undefined,
     }));
   }
   if (hasMetric) {
     y = topOf('metric', hasSub ? 20 : lineHeight + 20);
     lines.push(textLine(runOf('metric'), y, String(d.metric) + (d.metricUnit ? ` ${d.metricUnit}` : ''), {
       size: metricFont?.size ?? 20, weight: metricFont?.weight ?? 700,
-      fill: accent, family: metricFont?.family,
+      fill: metricFont?.fill || accent, family: metricFont?.family,
+      /* ROUND-AB item 1 — the metric row's tracking (-0.02em on the canvas)
+         finally rides the file too, exactly like the kicker/title rows. */
+      spacing: metricFont?.spacing ? String(metricFont?.spacing) : undefined,
     }));
   }
   return lines.join('');
@@ -737,45 +737,6 @@ function nodeText(
 /** Post-it note: rect + folded corner — geometry lives in ./noteMarkup.ts
  *  (SHAPE-FIDELITY: the canvas wins; hard-cap extraction). */
 
-/** ERD table: header band + colour strip + one row per visible column.
- *  ROUND-AR-DEFECT-1 — `t` (when the measurer found the table's DOM) carries
- *  the `.tnode-cname` row font in `rows.tcol`, so each column line is painted
- *  in the measured family/size/weight instead of the legacy sans defaults.
- *  ROUND C — `emitRow` (when the caller passes it) replaces the direct
- *  textLine calls so outline mode covers the table rows; default keeps
- *  the plain <text> behaviour byte-identical. */
-function tableMarkup(n: ExportNode, s: {w: number; h: number}, accent: string, fg: string, dim: string,
-  t?: TextRect | null,
-  emitRow?: (x: number, y: number, content: string, o: {size: number; weight: number; fill: string; family?: string; anchor?: string; spacingNum?: number}) => string): string {
-  const row = emitRow ?? ((x, y, content, o) => textLine(x, y, content, {
-    size: o.size, weight: o.weight, fill: o.fill, family: o.family, anchor: o.anchor,
-    spacing: o.spacingNum !== undefined ? String(o.spacingNum) : undefined,
-  }));
-  const d = (n.data ?? {}) as Record<string, unknown>;
-  const cols: Array<Record<string, unknown> | string> = Array.isArray(d.columns) ? d.columns : [];
-  const headerH = 24;
-  const colFont = t?.rows?.tcol;
-  const parts: string[] = [
-    `<rect x="1" y="1" width="${s.w - 2}" height="${s.h - 2}" rx="6" fill="none" stroke="${escAttr(accent)}" stroke-width="1.5"/>`,
-    `<rect x="1" y="1" width="${s.w - 2}" height="${headerH}" rx="6" fill="${escAttr(accent)}" fill-opacity="0.16"/>`,
-    `<rect x="1" y="${headerH}" width="4" height="${Math.max(s.h - headerH - 2, 0)}" fill="${escAttr(accent)}"/>`,
-    row(12, 17, String(d.name ?? d.title ?? n.id), {size: 12, weight: 650, fill: fg, family: t?.family}),
-  ];
-  const rowH = cols.length ? Math.min(18, (s.h - headerH - 4) / cols.length) : 0;
-  cols.forEach((c, i) => {
-    const name = typeof c === 'string' ? c : String(c?.name ?? c?.label ?? '');
-    if (!name) return;
-    const y = headerH + 4 + rowH * i + rowH / 2 + 4;
-    if (typeof c !== 'string' && (c.pk || c.isPrimary || c.primaryKey)) {
-      parts.push(`<circle cx="8" cy="${y - 4}" r="2.4" fill="${escAttr(accent)}"/>`);
-    }
-    parts.push(row(16, y, name, {
-      size: colFont?.size ?? 10.5, weight: colFont?.weight ?? 450, fill: dim,
-      family: colFont?.family,
-    }));
-  });
-  return parts.join('');
-}
 
 /* ------------------------------------------------------------- edge label */
 
@@ -834,7 +795,7 @@ function absPosition(n: ExportNode, byId: Map<string, ExportNode>): {x: number; 
  *  buildScene + the bounds pass + emitSvg directly (item 2). */
 export function exportSvg(input: ExportInput): string {
   const scene = exportSceneOf(input);
-  return emitSvg(scene, {tokens: input.tokens, inheritFamily: input.measurer.defaultFamily?.() ?? '', outline: input.outline, fontEmbedCss: input.fontEmbedCss});
+  return emitSvg(scene, {tokens: input.tokens, inheritFamily: input.measurer.defaultFamily?.() ?? '', outline: input.outline, fontEmbedCss: input.fontEmbedCss, edgeIdentity: input.edgeIdentity, interactive: input.interactive, background: input.background});
 }
 
 /** Alias kept for the App.tsx import name used mid-migration. */
@@ -865,9 +826,15 @@ export type EmitCtx = {
    *  until the fork is decided; Route 1 would fill it with the subset
    *  base64 WOFF2 @font-face CSS. */
   fontEmbedCss?: string;
+  /** ROUND-AB item 4 — EDGE IDENTITY: when true, every edge path carries
+   *  `data-ar-edge="source target"` (the endpoints the scene edge names). */
+  edgeIdentity?: boolean;
   /** Bounds override from the getBBox pass (spec §3). When absent the
    *  scene's own bounds are used ('boxes' source). */
   bounds?: Bounds;
+  /** ROUND-AB item 3 — INTERACTIVE LAYER (opt-in): adds the hover <style>
+   *  block to the file (the .gobi stays ONE static document, no JS). */
+  interactive?: boolean;
   /** The scene's token map (for the informational <style> block — D3:
    *  nothing painted depends on it). */
   tokens?: Record<string, string>;
@@ -887,6 +854,7 @@ export type EmitCtx = {
      *  defaultFamily — the canvas's own default). */
     defaultShaper?: OutlineShaper;
   };
+  background?: 'none'; /* ROUND AH (t_6907d6ea) — 'none' omits the root bg rect (transparent export) */
 };
 
 /** One text row: a <text> line (the default) or an outlined glyph run
@@ -932,7 +900,7 @@ export function emitContent(scene: Scene, outline?: EmitCtx['outline']): {conten
 
 /** The bounds-pass variant: emits with a KNOWN offset (the final viewBox
  *  arithmetic), collecting marker defs into `defs`. */
-export function emitContentInto(scene: Scene, parts: string[], defs: string[], outline?: EmitCtx['outline'], tokens?: Record<string, string>): void {
+export function emitContentInto(scene: Scene, parts: string[], defs: string[], outline?: EmitCtx['outline'], tokens?: Record<string, string>, identity?: boolean, interactive?: boolean): void {
   /* SHAPE-FIDELITY — the canvas paints the group frame/tint and the note
    * fold/gradient in the NODE'S OWN colour (`style={{'--nc': nc}}` on every
    * renderer — --nc is per-node data, never a theme token), so the export
@@ -945,13 +913,25 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
   const b: Bounds = scene.bounds;
   const off = {x: pad - b.minX, y: pad - b.minY};
   const rowEl = (r: SceneTextRow): string => rowMarkup(r, outline);
+  /* ROUND AE — PEER STAMPING (compile-time topology): every edge already
+   * names its endpoints, so the neighbour map is derivable without recompiling
+   * the board. Each node/group <g> carries `data-ar-peer="<id> <id> …"`
+   * (sorted, space separated, symmetric across every edge, OMITTED when the
+   * node has no incident edge) — the interactive layer's PEER tier selects
+   * the other end of an incident edge through it. Ids outside
+   * INTERACTIVE_ID_OK get no attribute (no safe escaping in selector text). */
+  const peers = interactive ? arPeerMap(scene) : new Map<string, string>();
+  const peerAttr = (id: string): string => {
+    const p = peers.get(id);
+    return p ? ` data-ar-peer="${escAttr(p)}"` : '';
+  };
   /* groups first (behind everything) */
   for (const g of scene.groups) {
     /* ROUND GOBI-GROUP-BANNER — the rect is the group node's own AUTHORED geometry,
      * as the canvas paints; the childBounds ±12 re-fit collapsed the 68px banner inset. */
     const left = g.absX + off.x, top = g.absY + off.y;
     const lw = g.w, lh = g.h;
-    parts.push(`<g data-ar-node="${escAttr(g.id)}" transform="translate(${left},${top})">`);
+    parts.push(`<g data-ar-node="${escAttr(g.id)}"${peerAttr(g.id)} transform="translate(${left},${top})">`);
     parts.push(titleDesc(g));
     /* SHAPE-FIDELITY — canvas truth (styles.css group band): rx 14, 1.5px
      * dashed in --nc over a 7% --nc tint. The dash pair is `12 4` — the CSS
@@ -962,38 +942,39 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
     const bgRaw = tokens ? resolveVar('var(--bg)', tokens) : '';
     const bg = bgRaw && !bgRaw.startsWith('var(') ? bgRaw : scene.bg;
     parts.push(`<rect x="0" y="0" width="${lw}" height="${lh}" rx="14" fill="${mixHex(bg, g.accent, 0.07)}" fill-opacity="1" stroke="${escAttr(g.accent)}" stroke-width="1.5" stroke-dasharray="12 4"/>`);
+    /* P6 (t_d96961b5) — the lane band's OWNER RAIL: a tinted left strip
+     * with an accent hairline, the label rows (eyebrow + name) painted by
+     * the generic row pass at their rail-centred positions. */
+    if (g.laneRail) {
+      const rw = GOBI_LANE_RAIL;
+      parts.push(`<g data-lane-rail="1"><rect x="0" y="0" width="${rw}" height="${lh}" fill="${mixHex(bg, g.accent, 0.12)}"/><rect x="${rw - 2}" y="0" width="2" height="${lh}" fill="${escAttr(g.accent)}"/></g>`);
+    }
     for (const r of g.rows) parts.push(rowEl(r));
     parts.push('</g>');
   }
   /* edges */
   parts.push(`<g transform="translate(${off.x},${off.y})">`);
-  /* ERD-CARDINALITY — the canvas's crow's-foot glyphs (src/nodes/Crowfoot.tsx)
-   * emitted as marker defs, so a declared relationship is visible in the file
-   * exactly as it is on the canvas (decision #10/#46). Widths and refX are the
-   * component's own, all markerUnits="userSpaceOnUse". */
-  const CROW: Record<string, {w: number; g: (c: string) => string}> = {
-    one: {w: 10, g: (c) => `<path d="M9 1 V11" stroke="${c}" stroke-width="1.6"/>`},
-    many: {w: 12, g: (c) => `<g stroke="${c}" stroke-width="1.5" fill="none"><path d="M11 1 L1 6"/><path d="M11 11 L1 6"/><path d="M11 6 L1 6"/></g>`},
-    zeroOrOne: {w: 18, g: (c) => `<g stroke="${c}" stroke-width="1.5" fill="none"><circle cx="13.5" cy="6" r="3.2"/><path d="M17 1 V11"/></g>`},
-    zeroOrMany: {w: 20, g: (c) => `<g stroke="${c}" stroke-width="1.5" fill="none"><circle cx="15.5" cy="6" r="3.2"/><path d="M9 1 L19 6"/><path d="M9 11 L19 6"/><path d="M9 6 L19 6"/></g>`},
-  };
-  const markerId = (color: string, w: number, h: number, kind: string): string => {
-    const crow = CROW[kind];
-    const gw = crow ? crow.w : w;
-    const id = 'ar-mk-' + Math.abs(hashStr(crow ? `${color}|${kind}` : `${color}|${w}x${h}`)).toString(36);
-    if (!defs.some(d => d.includes(`id="${id}"`))) {
-      const c = escAttr(color);
-      defs.push(crow
-        ? `<marker id="${id}" markerWidth="${gw}" markerHeight="12" viewBox="0 0 ${gw} 12" refX="${gw / 2}" refY="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">${crow.g(c)}</marker>`
-        : `<marker id="${id}" markerWidth="${w}" markerHeight="${h}" viewBox="-10 -10 20 20" markerUnits="strokeWidth" refX="0" refY="0" orient="auto-start-reverse">` +
-          `<polyline points="-5,-4 0,0 -5,4 -5,-4" fill="${c}" stroke="${c}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></marker>`);
-    }
-    return id;
-  };
+  /* ERD-CARDINALITY — the crow's-foot glyphs + marker minting live in
+   * edgeMarkers.ts (P6 hard-cap extraction; same bytes, same dedupe). */
+  const markerId = (color: string, w: number, h: number, kind: string): string =>
+    makeMarkerId(defs, color, w, h, kind);
   for (const e of scene.edges) {
-    const endKind = e.markerEndKind ?? 'arrow';
     const start = e.markerStartKind ? ` marker-start="url(#${markerId(e.color, e.marker.w, e.marker.h, e.markerStartKind)})"` : '';
-    parts.push(`<path d="${escAttr(e.d)}" fill="none" stroke="${escAttr(e.color)}" stroke-width="${e.strokeWidth}"${e.dashArray ? ` stroke-dasharray="${escAttr(e.dashArray)}"` : ''} marker-end="url(#${markerId(e.color, e.marker.w, e.marker.h, endKind)})"${start}/>`);
+    /* P5 — a divider line carries NO arrowhead: 'none' is the one kind that
+     * paints no marker at all (a fragment's operand boundary is a line, not
+     * a flow). Every other edge keeps its arrow exactly as before. NOTE: the
+     * START marker is registered FIRST (the line below keeps the original
+     * evaluation order) — flipping it re-orders the <defs> block and breaks
+     * every byte-pinned corpus svg. */
+    const endAttr = (e.markerEndKind ?? 'arrow') === 'none'
+      ? ''
+      : ` marker-end="url(#${markerId(e.color, e.marker.w, e.marker.h, e.markerEndKind ?? 'arrow')})"`;
+    /* ROUND-AB item 4 — EDGE IDENTITY: the path names its endpoints so the
+     * file (and the interactive layer's hover rules) can trace an edge back
+     * to source/target without recompiling the board. Absent when the scene
+     * edge carries no endpoints. */
+    const identityAttr = identity && e.source && e.target ? ` data-ar-edge="${escAttr(`${e.source} ${e.target}`)}"` : '';
+    parts.push(`<path d="${escAttr(e.d)}" fill="none" stroke="${escAttr(e.color)}" stroke-width="${e.strokeWidth}"${e.dashArray ? ` stroke-dasharray="${escAttr(e.dashArray)}"` : ''}${identityAttr}${endAttr}${start}/>`);
     if (e.label) {
       const lw = Math.max(24, e.label.row.content.length * 6.6 + 12); /* = labelMetrics.estimateEdgeLabelWidth, pinned by M1 */
       const mid = {x: e.label.x, y: e.label.y}; /* GOBI-TEXT2 - FLOW space, like the path above: this group ALREADY carries translate(off), so adding the offset here shifted the plate by (off,off) a second time (measured +24,+24 on the door's own render). The plate below is the canvas label's own box: 5px radius (`.edge-label`), 2*LABEL_HALF_H_PX tall, and it is painted ONLY for the plate states (labelPlatePaint): the `none` default has no background. */
@@ -1020,7 +1001,7 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
        rotate(deg,cx,cy) about the node's own centre; no transform at 0°
        (untouched boards export byte-identically). */
     const rt = rotateSvgTransform(n.rotation ?? 0, s.w, s.h);
-    parts.push(`<g data-ar-node="${escAttr(n.id)}" transform="translate(${n.absX + off.x},${n.absY + off.y})${rt ? ' ' + rt : ''}">`);
+    parts.push(`<g data-ar-node="${escAttr(n.id)}"${peerAttr(n.id)} transform="translate(${n.absX + off.x},${n.absY + off.y})${rt ? ' ' + rt : ''}">`);
     parts.push(titleDesc(n));
     if (n.kind === 'label') {
       for (const r of n.rows) parts.push(rowEl(r));
@@ -1038,9 +1019,10 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
       parts.push(
         sized
           ? `<g transform="scale(${s.w / 200},${s.h / 100})">${sized}</g>`
-          : `<rect x="1" y="1" width="${s.w - 2}" height="${s.h - 2}" rx="6" fill="none" stroke="${escAttr(n.accent)}" stroke-width="1.5"/>`);
+          : plateBefore(`<rect x="1" y="1" width="${s.w - 2}" height="${s.h - 2}" rx="6" fill="none" stroke="${escAttr(n.accent)}" stroke-width="1.5"/>`, interactive));
     } else if (n.frame === 'note') {
-      parts.push(noteMarkup(s, scene.surface, elevated, n.accent, defs));
+      /* ROUND AG — plate-first, interactive-only (no rect, no plate) */
+      parts.push(plateBefore(noteMarkup(s, scene.surface, elevated, n.accent, defs), interactive));
       /* NOTE-PARITY — the canvas glyph joins the note's emit (same icon
        * contract the generic channel pushes below). */
       if (n.icon) parts.push(iconMarkup(n.icon));
@@ -1048,8 +1030,8 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
     } else if (n.kind === 'table') {
       /* ROUND C — the table's own textLine calls become rowMarkup calls
        * so outline mode covers the header + column rows too. */
-      parts.push(tableMarkup(n as never, s, n.accent, scene.fg, scene.dim, n.textRect,
-        (x, y, content, o) => rowMarkup({x, baselineY: y, content, size: o.size, weight: o.weight, fill: o.fill, family: o.family, spacing: o.spacingNum, anchor: o.anchor}, outline)));
+      parts.push(plateBefore(tableMarkup(n as never, s, n.accent, scene.fg, scene.dim, n.textRect,
+        (x, y, content, o) => rowMarkup({x, baselineY: y, content, size: o.size, weight: o.weight, fill: o.fill, family: o.family, spacing: o.spacingNum, anchor: o.anchor}, outline)), interactive));
     } else {
       /* ROUND BE (2026-10-23) — the connector's frame is SQUARE (ShapeFrame's
          own choice; the circle cannot stretch to 2:1 and stay a circle), so
@@ -1058,7 +1040,7 @@ export function emitContentInto(scene: Scene, parts: string[], defs: string[], o
       const vb = asShape(n.data?.shape) === 'connector' ? '0 0 100 100' : '0 0 200 100';
       parts.push(
         `<svg x="0" y="0" width="${s.w}" height="${s.h}" viewBox="${vb}" preserveAspectRatio="none">` +
-        shapeFrameSvg(asShape(n.data?.shape), {fill: n.accent, stroke: n.accent, fillOpacity: '0.09', plain: (n as SceneNode & {plain?: boolean}).plain !== false}) +
+        plateBefore(shapeFrameSvg(asShape(n.data?.shape), {fill: n.accent, stroke: n.accent, fillOpacity: '0.09', plain: (n as SceneNode & {plain?: boolean}).plain !== false}), interactive) +
         `</svg>`);
       if (n.icon) parts.push(iconMarkup(n.icon));
       for (const r of n.rows) parts.push(rowEl(r));
@@ -1080,26 +1062,36 @@ export function emitSvg(scene: Scene, ctx: EmitCtx = {}): string {
    * agree — the spec §3 mount measures what the file paints. */
   const parts: string[] = [];
   const defs: string[] = [];
-  emitContentInto(scene, parts, defs, ctx.outline, ctx.tokens);
-  const content = parts.join('');
+  emitContentInto(scene, parts, defs, ctx.outline, ctx.tokens, ctx.edgeIdentity, ctx.interactive);
+  /* ROUND AF — the interactive layer paints through the --g-* vars, so the
+   * content is stamped with the role classes (stampFigureRoles). ROUND AG
+   * leaves the root WITHOUT data-theme, so the page or the chip decides the
+   * palette and the halo rides the same block; static files keep the attr. */
+  const content = ctx.interactive ? stampFigureRoles(parts.join('')) : parts.join('');
   /* the token <style> block stays in the file (other tooling reads it) but
    * nothing painted depends on it (D3) */
-  const styleBlock = ctx.tokens ? tokenStyle(ctx.tokens) : '';
+  const styleBlock = ctx.tokens && !ctx.interactive ? tokenStyle(ctx.tokens) : '';
   const fontBlock = ctx.fontEmbedCss ? `<style>\n${ctx.fontEmbedCss}\n</style>` : '';
   const allDefs = [...defs];
   if (fontBlock) allDefs.push(fontBlock);
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" data-theme="${escAttr(scene.theme)}"` +
+  /* ROUND-AD — a <style> inside an INLINE SVG is a document-global
+   * stylesheet; the interactive layer is scoped to THIS file's root via an
+   * 8-hex anchor derived from the rendered content (deterministic: same
+   * board rendered twice, same hash). */
+  const anchor = ctx.interactive ? (hashStr(content) >>> 0).toString(16).padStart(8, '0') : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"` +
+    /* ROUND AG — interactive carries NO data-theme (AF contract restored): the
+     * page or the chip decides the palette, and the halo rides the same block. */
+    (ctx.interactive ? ` data-gobi="${anchor}"` : ` data-theme="${escAttr(scene.theme)}"`) +
     (inheritFamily ? ` font-family="${escAttr(inheritFamily)}"` : '') + `>` +
-    `<rect width="${w}" height="${h}" fill="${escAttr(scene.bg)}"/>` +
+    /* ROUND AF — the interactive canvas rect gets the g-canvas role class;
+     * the fill stays a literal so nothing changes in Figma/Illustrator and
+     * the static file is byte-identical to before. ROUND AH: rect moved to
+     * rootFrame.ts — background:'none' omits it, absent emits same bytes. */
+    bgRectMarkup(ctx.background, ctx.interactive, w, h, escAttr(scene.bg)) +
+    (ctx.interactive ? interactiveStyleBlock(scene, anchor) : '') +
     styleBlock +
     (allDefs.length ? `<defs>${allDefs.join('')}</defs>` : '') +
     content +
     `</svg>`;
-}
-
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return h;
 }

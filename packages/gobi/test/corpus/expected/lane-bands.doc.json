@@ -1,0 +1,164 @@
+{
+  "docVersion": 1,
+  "name": "Release swimlane",
+  "nodes": [
+    {
+      "id": "cust",
+      "kind": "group",
+      "label": "Customer",
+      "color": "cyan",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "lane": 1,
+      "size": {
+        "w": 830,
+        "h": 253
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "req",
+      "kind": "service",
+      "label": "Request",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 140,
+        "y": 68
+      },
+      "parent": "cust"
+    },
+    {
+      "id": "pay",
+      "kind": "service",
+      "label": "Payment",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 500,
+        "y": 68
+      },
+      "parent": "cust"
+    },
+    {
+      "id": "ops",
+      "kind": "group",
+      "label": "Operations",
+      "color": "amber",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "lane": 2,
+      "size": {
+        "w": 830,
+        "h": 253
+      },
+      "position": {
+        "x": 0,
+        "y": 301
+      }
+    },
+    {
+      "id": "tx",
+      "kind": "service",
+      "label": "Ledger write",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 140,
+        "y": 68
+      },
+      "parent": "ops"
+    },
+    {
+      "id": "ok",
+      "kind": "service",
+      "label": "Confirm",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 500,
+        "y": 68
+      },
+      "parent": "ops"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "req",
+      "to": "pay",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 465,
+          "y": 140.5
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "from": "pay",
+      "to": "tx",
+      "fromHandle": "left",
+      "toHandle": "right",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 465,
+          "y": 441.5
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "from": "tx",
+      "to": "ok",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 465,
+          "y": 441.5
+        }
+      ]
+    }
+  ]
+}

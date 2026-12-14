@@ -8,7 +8,7 @@
 
 **A browser-based diagram editor — flowcharts, architecture and ER diagrams — with real vector
 SVG export, no account, and nothing stored on a server.** Live at
-<https://gobigrams.tech-goblin.com>.
+<https://gobigrams.techgoblin.dev>.
 
 Diagrams, but with a goblin. **Gobigrams** is a single-page canvas where boxes
 finally line up, arrows mean things, and the SVG you export is a *real vector
@@ -19,7 +19,7 @@ visitors with a cookieless, self-hosted tally counter and otherwise keeps his
 nose out of your business. Your boards live in your browser until *you* decide
 to export them.
 
-> Status: v0.4.7 — feature-complete enough for daily use, still occasionally
+> Status: v0.5.0 — feature-complete enough for daily use, still occasionally
 > bumping into furniture. Report the bumps → [Support](./SUPPORT.md).
 
 ## What it looks like
@@ -27,7 +27,7 @@ to export them.
 <p align="center">
   <img src="https://raw.githubusercontent.com/harveynguyen33/gobigrams/main/public/screenshots/pipeline.png" alt="A Gobigrams board: an external system sends events into a queue, which feeds a stateless service, with the last two inside a dashed group boundary" width="880">
 </p>
-<p align="center"><sub>One board — exported as SVG, embedded anywhere. <a href="https://gobigrams.tech-goblin.com">Draw your own</a>.</sub></p>
+<p align="center"><sub>One board — exported as SVG, embedded anywhere. <a href="https://gobigrams.techgoblin.dev">Draw your own</a>.</sub></p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/harveynguyen33/gobigrams/main/public/screenshots/editor.png" alt="The Gobigrams editor: shape palette and search on the left, canvas in the middle, inspector on the right" width="880">

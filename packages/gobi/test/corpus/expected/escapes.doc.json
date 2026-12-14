@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Escapes",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",

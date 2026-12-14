@@ -26,6 +26,11 @@ import {ShapePreview} from '../nodes/shapes';
 import {favouritePreview, TableGlyph} from '../board/boardUtils';
 import {svgDataUri} from '../nodes/customShape';
 
+/* PACK-5 P3-20 — the double-click window for the click gate inside the
+ * component below. 450 ms covers the OS double-click threshold; a deliberate
+ * re-click slower than this still inserts every time. */
+const DOUBLE_CLICK_MS = 450;
+
 export type LibraryBodyProps = {
   /** Library state — the useLibraryPanel useState pair. */
   favourites: library.Favourite[];
@@ -96,6 +101,20 @@ export default React.memo(function LibraryBody({
   /* S4 measured rule: the wrapper object stays fresh INSIDE useLibraryPanel;
      the fields arrive as stable props and the spread site stays verbatim. */
   const shapeZoneProps = {onDragOver: shapeZoneDragOver, onDrop: shapeZoneDrop};
+  /* PACK-5 P3-20 — the click gate. A surface that carries BOTH onClick and
+   * onDoubleClick fires click, click, dblclick for one double-click gesture —
+   * three inserts. ONE timestamp ref per surface: a click or a dblclick inside
+   * DOUBLE_CLICK_MS of the last handled insert is the rest of the same gesture
+   * and is swallowed. Measured RED: the favourite tile inserted 3 per gesture. */
+  const lastInsertAt = React.useRef(0);
+  const lastFavInsertAt = React.useRef(0);
+  const gate = (ref: React.MutableRefObject<number>, fn: () => void) => () => {
+    const t = Date.now();
+    const repeat = t - ref.current < DOUBLE_CLICK_MS;
+    ref.current = t;
+    if (repeat) return;
+    fn();
+  };
   /** =====================================================================
    *  PACKAGE-N pass 2c — ONE palette row, rendered from the data alone.
    *
@@ -125,8 +144,9 @@ export default React.memo(function LibraryBody({
       // panel no longer renders the same array it resolves against, so a
       // rendered index and a library index are different numbers.
       onDragStart={e => e.dataTransfer.setData('palette', p.label)}
-      onDoubleClick={() => addNodeByLabel(p.label)}
-      title="Drag onto the canvas or double-click to add"
+      onClick={gate(lastInsertAt, () => addNodeByLabel(p.label))}
+      onDoubleClick={gate(lastInsertAt, () => addNodeByLabel(p.label))}
+      title="Click to add — drag onto the canvas or double-click also works"
     >
       <div className="pal-swatch">
         {p.kind === 'label'
@@ -226,9 +246,11 @@ export default React.memo(function LibraryBody({
                     // §6.5 — a drop re-derives the geometry; only the IDENTITY
                     // travels in the payload, never a stored coordinate.
                     onDragStart={e => e.dataTransfer.setData('favourite', f.id)}
-                    onDoubleClick={() => insertFavourite(f)}
+                    // PACK-5 P3-20 — measured RED: this tile carried BOTH
+                    // handlers ungated and a double click inserted THREE.
+                    onDoubleClick={gate(lastFavInsertAt, () => insertFavourite(f))}
                     title={`Add “${library.favouriteName(f)}” to the canvas — click, double-click or drag`}
-                    onClick={() => insertFavourite(f)}
+                    onClick={gate(lastFavInsertAt, () => insertFavourite(f))}
                   >
                     <span className="fav-glyph" aria-hidden="true">{favouritePreview(f)}</span>
                     <span className="fav-name">{library.favouriteName(f)}</span>
@@ -464,6 +486,9 @@ export default React.memo(function LibraryBody({
                     >
                       <ChevronDown size={13} className={`lib-chev${open ? ' open' : ''}`} />
                       <span className="lib-cat-name">{label}</span>
+                      {cat === defaultOpen && librarySections.length > 1 && (
+                        <span className="lib-cat-suggested">suggested</span>
+                      )}
                       <span className="lib-cat-n" data-cat-count={cat}>{items.length}</span>
                     </button>
                     {open && (

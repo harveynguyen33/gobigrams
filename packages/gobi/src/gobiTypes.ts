@@ -18,7 +18,7 @@ import {EDGE_FLOW_KINDS} from './model/edges/edgeData';
 /* ------------------------------------------------------------------ tokens */
 
 export type GobiTokenType =
-  | 'ident' | 'string' | 'number' | 'arrow' | 'card' | 'dotdot'
+  | 'ident' | 'string' | 'number' | 'arrow' | 'card' | 'dotdot' | 'pipe'
   | '{' | '}' | ';' | ':' | '=';
 
 export type GobiToken = {
@@ -55,7 +55,7 @@ export type GobiNodeKind =
   /* non-shape kinds */
   | 'table' | 'text';
 
-export type GobiAttrKey = 'sub' | 'icon' | 'color' | 'kicker' | 'align' | 'valign' | 'body';
+export type GobiAttrKey = 'sub' | 'icon' | 'color' | 'kicker' | 'eyebrow' | 'align' | 'valign' | 'body' | 'rank' | 'lane';
 
 /** v1 node attrs; values are decoded strings (idents need no quotes, free
  *  text does — the spec's quoting rule). */
@@ -74,6 +74,22 @@ export type GobiColumn = {
   line: number;
 };
 
+/* P2 (R6 §d) — the MATRIX reading of the same `table` construct. One
+ * construct, two modes: a block whose first non-empty row carries a `|` is a
+ * matrix — row 1 is the header, every later pipe row is a value row, and a
+ * one-token pipe-less row is a single-cell BAND spanning all columns. The
+ * per-cell quoting flag is authoring truth (the header is the row whose
+ * cells are all quoted); the document itself carries plain strings. */
+export type GobiMatrixCell = { text: string; quoted: boolean };
+export type GobiMatrixRow = { cells: GobiMatrixCell[]; band?: true };
+export type GobiMatrix = { header: GobiMatrixCell[]; rows: GobiMatrixRow[] };
+
+/** The document's plain-string form (quoting is an authoring concern the
+ *  emitter restores — every header cell re-quotes, bare idents stay bare
+ *  when the ident grammar allows). */
+export type GobiDocMatrixRow = { cells: string[]; band?: true };
+export type GobiDocMatrix = { header: string[]; rows: GobiDocMatrixRow[] };
+
 export type GobiNodeStmt = {
   kind: 'node';
   id: string;
@@ -84,6 +100,9 @@ export type GobiNodeStmt = {
   title: string | null;
   attrs: GobiAttrs;
   columns?: GobiColumn[];
+  /** P2 — the matrix reading. EXACTLY ONE of `columns`/`matrix` is written:
+   *  the block's mode decides (R6 §d rule 5, no mid-block mode change). */
+  matrix?: GobiMatrix;
   line: number;
   col: number;
 };
@@ -128,12 +147,66 @@ export type GobiMembershipStmt = {
   col: number;
 };
 
-export type GobiStatement = GobiNodeStmt | GobiEdgeStmt | GobiGroupStmt | GobiMembershipStmt;
+/* P5 (t_cf974fc2) — the sequence grammar's own statements. They parse ONLY
+ * inside a `kind sequence` document (the parser branches on ast.kind), so a
+ * plain board's lines are untouched byte-for-byte. Actors are NOT here: the
+ * `actor <id> "Name"` form is sugar for the existing node declaration with
+ * nodeKind 'actor' — one statement model, no second grammar for it. */
+export type GobiActivationStmt = {
+  kind: 'activation';
+  verb: 'activate' | 'deactivate';
+  id: string;
+  line: number;
+  col: number;
+};
+
+export type GobiFragmentStmt = {
+  kind: 'fragment';
+  op: 'alt' | 'loop' | 'opt' | 'else' | 'end';
+  /** The operand condition (`alt "credentials valid"`); null for a bare end. */
+  label: string | null;
+  line: number;
+  col: number;
+};
+
+export type GobiSeqNoteStmt = {
+  kind: 'seqNote';
+  over: string;
+  text: string | null;
+  line: number;
+  col: number;
+};
+
+export type GobiStatement = GobiNodeStmt | GobiEdgeStmt | GobiGroupStmt | GobiMembershipStmt
+  | GobiActivationStmt | GobiFragmentStmt | GobiSeqNoteStmt;
+
+/** P3 — the shape directives a board header may speak. `aspect` is the wanted
+ *  width/height of the finished figure (the engine FOLDS the layered result to
+ *  approach it); `layout wrapped` wraps the layer sequence into rank-rows,
+ *  optionally with an explicit `rows:N`. Mutually exclusive by design. */
+export type GobiLayoutDirective = {mode: 'wrapped'; rows: number | null; line: number};
 
 export type GobiAst = {
   board: {name: string; line: number} | null;
+  /** The layout seed: 'TB' is applied at parse time so layout never branches
+   *  on absence. `directionSpoken` carries the AUTHORING truth — whether the
+   *  text actually speaks a `direction` statement (SPEC-gobi-language.md
+   *  round trip: absent == the TB default, never materialised onto records). */
   direction: 'TB' | 'LR';
+  directionSpoken: boolean;
+  /** P3-REPAIR (t_b57828d8): the line of the FIRST spoken direction statement — R4 duplicates name it. */
+  directionLine: number;
   theme: string | null;
+  /** P3 — the authored `aspect <ratio>` header; null when unspoken. */
+  aspect: number | null;
+  aspectLine: number;
+  /** P3 — the authored `layout wrapped [rows:N]` header; null when unspoken. */
+  layout: GobiLayoutDirective | null;
+  /** P4 — the authored `kind <pass>` selector. The vocabulary VALIDATES the
+   *  word (GOBI_FIGURE_KINDS) but no pass is implemented in P4: the parser
+   *  rejects with a teaching error, so `kind` never silently changes nothing. */
+  kind: string | null;
+  kindLine: number;
   statements: GobiStatement[];
 };
 
@@ -218,6 +291,88 @@ export const GOBI_SHAPE_CATEGORIES: {label: string; kinds: string[]}[] = [
 }
 
 export const GOBI_KINDS: string[] = GOBI_SHAPE_CATEGORIES.flatMap((c) => c.kinds);
+
+/* P3 — the shape-directive vocabulary the language speaks. The parser refuses
+ * anything outside these tables (so a key can never be accepted by one surface
+ * and silently dropped by another), and P4's `gobi_vocabulary` projection reads
+ * the same three tables. */
+export const GOBI_ATTR_KEYS: GobiAttrKey[] = ['sub', 'icon', 'color', 'kicker', 'eyebrow', 'align', 'valign', 'body', 'rank', 'lane'];
+export const GOBI_LAYOUT_KEYS = ['wrapped'];
+export const GOBI_HEADER_KEYS = ['board', 'direction', 'theme', 'aspect', 'layout'];
+/** P4 — the edge-tail words. The parser imports THIS table (one datum) so the
+ *  teaching diagnostics and gobi_vocabulary cannot drift from it. */
+export const GOBI_EDGE_TAIL_KEYWORDS = ['dashed', 'dotted', 'solid', 'flow', 'flowIcon', 'flowCount', 'card', 'techn', 'x'];
+/** P4 — figure kinds a board MAY declare (`kind <pass>`). DECLARED SURFACE
+ *  ONLY: no layout pass for these ships in P4. Selecting one is a teaching
+ *  error until its pass is implemented (P5/P6) — never a silent fallback. */
+export const GOBI_FIGURE_KINDS = ['sequence', 'mindmap', 'org', 'swimlane'];
+
+/* P5 (t_cf974fc2) — the sequence grammar's words, ONE table per word family,
+ * the same file that owns GOBI_KINDS / GOBI_ATTR_KEYS / GOBI_EDGE_TAIL_KEYWORDS
+ * (the cross-phase rule: vocabulary grows by table, never by a second list
+ * beside the projection — vocab.ts derives, it never restates). The parser
+ * dispatches on these; `par`/`coregion`/`destroy` are REFUSED by name with the
+ * legal fragment set read back from GOBI_SEQ_FRAGMENT_WORDS, so the refusal
+ * and the grammar cannot drift. */
+export const GOBI_SEQ_ACTOR_WORD = 'actor';
+export const GOBI_SEQ_ACTIVATION_WORDS = ['activate', 'deactivate'] as const;
+export const GOBI_SEQ_FRAGMENT_WORDS = ['alt', 'loop', 'opt', 'else', 'end'] as const;
+export const GOBI_SEQ_NOTE_WORD = 'note';
+export const GOBI_SEQ_OVER_WORD = 'over';
+/** Sequence shapes the arithmetic depends on NOT having: par/coregion make
+ * the y axis a partial order (two messages on one row), destroy ends a
+ * lifeline mid-figure. Refused by name, pointing at the legal set. */
+export const GOBI_SEQ_REFUSED_WORDS = ['par', 'coregion', 'destroy'] as const;
+/** P5 — figure passes whose layout pass SHIPS. The parser's kind selector
+ * teaches "not implemented" for every GOBI_FIGURE_KINDS word outside this
+ * table, so a declared-but-missing pass can never silently fall back. */
+export const GOBI_FIGURE_PASSES_SHIPPED = ['sequence', 'org', 'mindmap'] as const;
+
+/** The words the sequence grammar speaks at statement position (the vocab
+ * projection reads this ONE list). */
+export const GOBI_SEQ_GRAMMAR_WORDS = [
+  GOBI_SEQ_ACTOR_WORD,
+  ...GOBI_SEQ_ACTIVATION_WORDS,
+  ...GOBI_SEQ_FRAGMENT_WORDS,
+  GOBI_SEQ_NOTE_WORD,
+  GOBI_SEQ_OVER_WORD,
+] as string[];
+
+/** P5 — pass → grammar words. ONE table; the vocabulary projection reads it,
+ *  so a future pass adds its words here and every surface that names the
+ *  legal grammar moves with the table (never a second list). */
+export const GOBI_FIGURE_GRAMMARS: Record<string, string[]> = {
+  sequence: GOBI_SEQ_GRAMMAR_WORDS,
+};
+
+/** P5 — the resolved sequence geometry the compiler writes onto a `kind
+ * sequence` document. Coordinates are POST-layout (the arithmetic pass's
+ * answer), the same sense node.position is. Every surface may read it; the
+ * renderer synthesises the scene's chrome from it (model/export/sequenceScene.ts). */
+export type GobiDocSequence = {
+  /** One per declared actor, declaration order: the lifeline's x (column
+   * centre) and vertical span (from the header box's bottom to the figure's
+   * last row + margin). */
+  lifelines: {id: string; x: number; top: number; bottom: number}[];
+  /** Activation bars (nested stacks per actor, outermost first): x is the
+   * lifeline centre, w the bar's width (nesting widens it). */
+  bars: {id: string; actor: string; x: number; w: number; top: number; bottom: number}[];
+  /** Fragments: one entry per alt/loop/opt, its operands' span and the
+   * labelled dividers that split the operands (an alt's `else` boundaries). */
+  frames: {
+    id: string; op: 'alt' | 'loop' | 'opt'; label: string;
+    x0: number; x1: number; top: number; bottom: number;
+    dividers: {y: number; label: string}[];
+  }[];
+  /** `note over <id>` boxes — one row slot each, centred on the lifeline. */
+  notes: {id: string; over: string; x: number; y: number; w: number; h: number; text: string}[];
+  /** Per-message resolved geometry, one per doc edge (matched by edge id):
+   * the arrow's two lifeline x's and its row y. x1 is the SOURCE side. */
+  messages: {id: string; x1: number; x2: number; y: number}[];
+  /** The figure's extent in doc coordinates. */
+  width: number;
+  height: number;
+};
 
 /** Shapes the language deliberately does not speak (GOBI-LOCK). Every entry
  * must carry its reason and must be GENUINELY unplaceable — an entry for a
@@ -310,6 +465,11 @@ export type GobiDocNode = {
   textStyle?: {align: string; vAlign: string};
   /** The column list — table kind only. */
   columns?: GobiDocColumn[];
+  /** P2 — the MATRIX reading of a table block (R6 §d). Written INSTEAD of
+   *  `columns`, never beside it: row 1 of the block is `header`, the rest are
+   *  value rows, and a one-token pipe-less row is a `band` (one cell, spans
+   *  all columns). */
+  matrix?: GobiDocMatrix;
   /** Post-layout size (the packed size for a member-holding group). */
   size: {w: number; h: number};
   /** Post-layout position, RELATIVE to `parent` when set (the same frame
@@ -317,6 +477,9 @@ export type GobiDocNode = {
   position: {x: number; y: number};
   /** Owning group id — absent for top-level nodes. */
   parent?: string;
+  /** P6 — `lane:` on a group: the band's order (1-based). Present only when
+   * authored; absent ⇒ the board is not a lane board, byte-identical. */
+  lane?: number;
 };
 
 /** One edge: the authored payload plus the RESOLVED routing (the handle
@@ -341,6 +504,10 @@ export type GobiDocEdge = {
   /** The label-placement pass's pinned offset — present only when the
    *  auto-centred label would have been unreadable. */
   labelOffset?: {x: number; y: number};
+  /** P1 DUMMY RANKS: per-gap cut points for an edge spanning >= 2 layout
+   *  layers (compiler OUTPUT, not .gobi syntax — labelOffset precedent).
+   *  The routers draw through these cuts instead of overflying a rank. */
+  lane?: {x: number; y: number}[];
 };
 
 /** The compiler's success payload. `name`/`direction`/`theme` are the
@@ -350,10 +517,19 @@ export type GobiDocEdge = {
 export type GobiDocument = {
   docVersion: 1;
   name: string;
-  direction: 'LR' | 'TB';
+  /** The authored `direction` header — PRESENT only when the text speaks the
+   *  statement; absent == the TB default (layout always has the AST seed).
+   *  Header-less boards carry no key and serialise byte-identically (round
+   *  trip; SWEEP-REPAIR t_880df324 materialised the seed and grew every
+   *  pre-header board's JSON by `"direction":"TB",` = 17 B). */
+  direction?: 'LR' | 'TB';
   /** The requested theme name, NOT resolved colours (boards never store a
    *  theme; this is authored metadata for the render-only surfaces). */
   theme?: string;
+  /** P5 — the sequence pass's resolved geometry, present ONLY on a `kind
+   * sequence` document (optional field: absent == every other kind, and the
+   * serialised bytes of a non-sequence doc cannot change). */
+  sequence?: GobiDocSequence;
   nodes: GobiDocNode[];
   edges: GobiDocEdge[];
 };

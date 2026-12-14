@@ -1,0 +1,218 @@
+{
+  "docVersion": 1,
+  "name": "Platform org",
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "actor",
+      "label": "Head of Platform",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 531,
+        "y": 0
+      }
+    },
+    {
+      "id": "p1",
+      "kind": "service",
+      "label": "Infrastructure",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 24,
+        "y": 577
+      }
+    },
+    {
+      "id": "p2",
+      "kind": "service",
+      "label": "Developer tooling",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 1038,
+        "y": 577
+      }
+    },
+    {
+      "id": "s1",
+      "kind": "service",
+      "label": "Kubernetes",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": -145,
+        "y": 1154
+      }
+    },
+    {
+      "id": "s2",
+      "kind": "service",
+      "label": "Networking",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 193,
+        "y": 1154
+      }
+    },
+    {
+      "id": "s3",
+      "kind": "service",
+      "label": "CI runners",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 869,
+        "y": 1154
+      }
+    },
+    {
+      "id": "s4",
+      "kind": "service",
+      "label": "Dev experience",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 1207,
+        "y": 1154
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "root",
+      "to": "p1",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 169,
+          "y": 361
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "from": "root",
+      "to": "p2",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 1183,
+          "y": 361
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "from": "p1",
+      "to": "s1",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 0,
+          "y": 938
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "from": "p1",
+      "to": "s2",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 338,
+          "y": 938
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "from": "p2",
+      "to": "s3",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 1014,
+          "y": 938
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "from": "p2",
+      "to": "s4",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 1352,
+          "y": 938
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="392" height="436" viewBox="0 0 392 436" data-theme="dark"><rect width="392" height="436" fill="#0b0b0d"/><style>
+  :root, svg {
+    --bg:#0b0b0d;
+    --surface:#131316;
+    --elevated:#1a1b1f;
+    --border:#26272c;
+    --border-strong:#33343a;
+    --fg:#e8e8ea;
+    --dim:#8a8a92;
+    --dim2:#84848a;
+    --acc:#f54e00;
+    --acc-soft:rgba(245, 78, 0, 0.14);
+    --sel:#3b82f6;
+    --sel-soft:rgba(59, 130, 246, 0.14);
+    --green:#4ade80;
+    --red:#f87171;
+    --danger:#ef4444;
+    --card:#1a1b1f;
+    --c-accent:#f54e00;
+    --c-green:#4ade80;
+    --c-cyan:#22d3ee;
+    --c-violet:#a78bfa;
+    --c-amber:#fbbf24;
+    --c-slate:#94a3b8;
+    --c-red:#ff6b6b;
+    --c-blue:#7aa2ff;
+    --c-pink:#f783ac;
+    --c-black:#000000;
+    --c-white:#ffffff;
+  }
+</style><defs><marker id="ar-mk-ba568u" markerWidth="14" markerHeight="14" viewBox="-10 -10 20 20" markerUnits="strokeWidth" refX="0" refY="0" orient="auto-start-reverse"><polyline points="-5,-4 0,0 -5,4 -5,-4" fill="#94a3b8" stroke="#94a3b8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><g transform="translate(37.953118269957415,24)"><path d="M250,50 C348.8211768802619,50 -98.82117688026185,289 0,289" fill="none" stroke="#94a3b8" stroke-width="1.8" data-ar-edge="erds cmp" marker-end="url(#ar-mk-ba568u)"/><text x="118.4" y="173.5" font-size="11" font-weight="600" fill="#e8e8ea" stroke="#0b0b0d" stroke-width="2" stroke-linejoin="round" paint-order="stroke">F7</text></g><g data-ar-node="erds" transform="translate(37.953118269957415,24)"><rect x="1" y="1" width="248" height="91" rx="6" fill="none" stroke="#22d3ee" stroke-width="1.5"/><rect x="1" y="1" width="248" height="24" rx="6" fill="#22d3ee" fill-opacity="0.16"/><rect x="1" y="24" width="4" height="67" fill="#22d3ee"/><text x="12" y="17" font-size="12" font-weight="650" fill="#e8e8ea" font-family="&#39;Inter&#39;, ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif">surveyed tools</text><circle cx="8" cy="46" r="2.4" fill="#22d3ee"/><text x="16" y="50" font-size="10.5" font-weight="450" fill="#8a8a92">name</text><text x="16" y="78" font-size="10.5" font-weight="450" fill="#8a8a92">matrix_support</text></g><g data-ar-node="cmp" transform="translate(37.953118269957415,235)"><rect x="1" y="1" width="328" height="175" rx="6" fill="none" stroke="#22d3ee" stroke-width="1.5"/><rect x="1" y="1" width="328" height="24" rx="6" fill="#22d3ee" fill-opacity="0.16"/><rect x="1" y="24" width="4" height="151" fill="#22d3ee"/><text x="12" y="17" font-size="12" font-weight="650" fill="#e8e8ea" font-family="&#39;Inter&#39;, ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif">tool comparison</text><text x="16" y="50" font-size="10.5" font-weight="650" fill="#e8e8ea">Option</text><text x="188.72" y="50" font-size="10.5" font-weight="650" fill="#e8e8ea" text-anchor="middle">mermaid</text><text x="229.56" y="50" font-size="10.5" font-weight="650" fill="#e8e8ea" text-anchor="middle">d2</text><text x="276.3" y="50" font-size="10.5" font-weight="650" fill="#e8e8ea" text-anchor="middle">gobigrams</text><text x="16" y="78" font-size="10.5" font-weight="450" fill="#8a8a92">Runtime</text><text x="188.72" y="78" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">browser</text><text x="229.56" y="78" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">cli</text><text x="276.3" y="78" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">browser</text><text x="16" y="106" font-size="10.5" font-weight="450" fill="#8a8a92">Sequence diagrams</text><text x="188.72" y="106" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">yes</text><text x="229.56" y="106" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">no</text><text x="276.3" y="106" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">planned</text><text x="16" y="134" font-size="10.5" font-weight="450" fill="#8a8a92">Rendering</text><text x="16" y="162" font-size="10.5" font-weight="450" fill="#8a8a92">Board style</text><text x="188.72" y="162" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">3x3</text><text x="229.56" y="162" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">no</text><text x="276.3" y="162" font-size="10.5" font-weight="450" fill="#e8e8ea" text-anchor="middle">per-board</text></g></svg>

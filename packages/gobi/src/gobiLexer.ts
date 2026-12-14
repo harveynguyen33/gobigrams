@@ -73,22 +73,30 @@ export function lexGobi(text: string): GobiToken[] {
         // the only legal 2-dot token is the cardinality separator
         if (text.slice(i, i + 2) === '..') { push('dotdot', '..'); i += 2; continue; }
         // `0..1`/`0..n` were matched above as cards; a bare leading dot is illegal
-        throw new GobiLexError(line, col(), `line ${line}: illegal character "." — numbers are bare digits; cardinality uses 0..1 / 0..n`);
+        throw new GobiLexError(line, col(), `line ${line}: illegal character "." — decimal numbers are digits '.' digits (aspect 1.4); cardinality uses 0..1 / 0..n`);
       }
-      throw new GobiLexError(line, col(), `line ${line}: illegal character "-"`);
+      /* P2-REPAIR m2 (t_b4d49c8d): the most common way to reach this throw is
+       * a markdown table separator (`|---|---|`) pasted into a matrix block.
+       * Name the habit instead of a bare "illegal character". */
+      throw new GobiLexError(line, col(), `line ${line}: illegal character "-" — gobigrams has no markdown separator row: write every row (the block's shape comes from repetition), or ";" for an empty row`);
     }
 
-    // numbers: 0..1 / 0..n cardinality tokens (longest match, SPEC §2.5), else digits
+    // numbers: 0..1 / 0..n cardinality tokens (longest match, SPEC §2.5), else
+    // digits — P3 adds DECIMALS (`aspect 1.4`): digits '.' digits is ONE token.
     if (/[0-9]/.test(c)) {
       const card2 = text.slice(i, i + 4);
       if (card2 === '0..1' || card2 === '0..n') { push('card', card2); i += 4; continue; }
       let j = i;
       while (j < n && /[0-9]/.test(text[j]!)) j++;
+      if (j < n && text[j] === '.' && j + 1 < n && /[0-9]/.test(text[j + 1]!)) {
+        j++;
+        while (j < n && /[0-9]/.test(text[j]!)) j++;
+      }
       const digits = text.slice(i, j);
       if (j < n && IDENT_START.test(text[j]!)) {
         throw new GobiLexError(line, col(), `line ${line}: "${digits}${text[j]}" starts with a digit — identifiers never do`);
       }
-      push('number', parseInt(digits, 10));
+      push('number', parseFloat(digits));
       i = j;
       continue;
     }
@@ -107,7 +115,10 @@ export function lexGobi(text: string): GobiToken[] {
       continue;
     }
 
-    // punctuation
+    // punctuation — `|` joins them as P2's one-construct/two-mode marker:
+    // a table block's first row decides ERD vs MATRIX by its presence
+    // (R6 §d). Only the parser reads it; nothing else can lex before this.
+    if (c === '|' ) { push('pipe', '|'); i++; continue; }
     if (c === '{' || c === '}' || c === ';' || c === ':' || c === '=') { push(c, c); i++; continue; }
 
     throw new GobiLexError(line, col(), `line ${line}: illegal character "${illegalRun(text, i, c)}"`);

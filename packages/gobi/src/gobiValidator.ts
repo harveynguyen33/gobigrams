@@ -117,6 +117,39 @@ export function validateGobi(ast: GobiAst): GobiError[] {
     }
   }
 
+  /* P6 (t_d96961b5) — `lane:` on a group: ordered bands with an owner rail.
+     Structural misuse is refused here, at the line that carries it — a lane
+     board is ALL bands or NO bands, never a silent mix. */
+  const laneDecls = nodes.filter((n) => n.attrs?.lane !== undefined);
+  if (laneDecls.length) {
+    const laneGroups = nodes.filter((n) => n.nodeKind === 'group');
+    const seenVals = new Map<number, string>();
+    for (const n of laneDecls) {
+      if (n.nodeKind !== 'group') {
+        errors.push({line: n.line, col: n.col, message: 'lane: belongs on a group — it draws that group as a horizontal band with an owner rail'});
+        continue;
+      }
+      const v = Number(n.attrs.lane);
+      if (!Number.isInteger(v) || v < 1) {
+        errors.push({line: n.line, col: n.col, message: 'lane must be a whole number of 1 or more — it orders the bands top to bottom: lane:1, lane:2'});
+      } else if (seenVals.has(v)) {
+        errors.push({line: n.line, col: n.col, message: `lane:${v} is declared twice (${seenVals.get(v)} and ${n.id}) — band order must be unambiguous`});
+      } else {
+        seenVals.set(v, n.id);
+      }
+    }
+    for (const g of laneGroups.filter((g) => g.attrs?.lane === undefined)) {
+      errors.push({line: g.line, col: g.col, message: `lane: must be declared on every group when any group declares it — ${g.id} is missing its lane`});
+    }
+    const members = new Set<string>();
+    for (const s of ast.statements) if (s.kind === 'membership') for (const m of s.members) members.add(m.id);
+    for (const n of nodes) {
+      if (n.nodeKind !== 'group' && !members.has(n.id)) {
+        errors.push({line: n.line, col: n.col, message: `every node on a lane board belongs to a lane band — ${n.id} is loose; declare it inside a group with lane:`});
+      }
+    }
+  }
+
   /* empty document: nothing compilable AND no board header — a bare
      `board "Name"` compiles to an empty board (§3.1 step 7), while a
      zero-byte or comment-only doc refuses with the fix-naming message. */

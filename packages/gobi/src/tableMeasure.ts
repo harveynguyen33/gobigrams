@@ -60,3 +60,21 @@ export function tableMeasurer(metrics: GobiMetrics): GobiMeasureText & {fallback
   measure.fallbacks = fallbacks;
   return measure;
 }
+
+/** The P4 severity policy (§3): the metrics line is a NOTE — a quality fact,
+ *  not a warning. The render is fine; the reader is informed ONCE, in one
+ *  line, so the channel is worth reading again. `--strict-metrics` (CI)
+ *  promotes it to a non-zero exit; the default exit stays 0. */
+export function metricsCoverageNote(count: number, fallbackKeys: string[]): string {
+  const shown = fallbackKeys.slice(0, 3).map((k) => {
+    /* The key is the self-describing JSON row; the TEXT is its last part —
+     * that is what the author recognises. Unparseable keys name themselves. */
+    let text = k;
+    try {
+      const d = JSON.parse(k);
+      if (Array.isArray(d) && d.length > 0) text = String(d[d.length - 1]);
+    } catch { /* keep the raw key */ }
+    return JSON.stringify(text);
+  }).join(' | ');
+  return `note[gobi/metrics-coverage]  ${count} string(s) estimated (0.6em): ${shown}`;
+}

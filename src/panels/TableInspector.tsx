@@ -109,6 +109,15 @@ export default React.memo(function TableInspector({
               <ScaleRow value={(selected.data as any).scale} onChange={(v: number) => update({scale: v} as any)} />
               </>); return null; })()}
               {(() => { secBody('columns', <>
+              {(selected.data as any).matrix ? (
+                /* P2 — a MATRIX table has value rows, not typed columns; the
+                   editor below would write `columns` beside `matrix` and the
+                   two readings would fight. The source is the editor. */
+                <div className="hint" style={{opacity: 0.75}}>
+                  Matrix table — its rows are values, not columns. Edit them in
+                  the .gobi source (the code pane), not here.
+                </div>
+              ) : (<>
               {((((selected.data as any).columns ?? []) as TableColumn[])).map((c, i) => (
                 <div className="tcol-edit" key={c.id}>
                   <input
@@ -162,6 +171,7 @@ export default React.memo(function TableInspector({
                     {id: `c${mintColId()}`, name: 'new_column', type: 'text'}],
                 } as any)}
               >+ add column</button>
+              </>)}
               </>); return null; })()}
               {(() => { secBody('showMode', <>
                 <div className="field">

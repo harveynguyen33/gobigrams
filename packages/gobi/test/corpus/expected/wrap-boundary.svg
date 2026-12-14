@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="116" viewBox="0 0 230 116" data-theme="dark"><rect width="230" height="116" fill="#0b0b0d"/><style>
+  :root, svg {
+    --bg:#0b0b0d;
+    --surface:#131316;
+    --elevated:#1a1b1f;
+    --border:#26272c;
+    --border-strong:#33343a;
+    --fg:#e8e8ea;
+    --dim:#8a8a92;
+    --dim2:#84848a;
+    --acc:#f54e00;
+    --acc-soft:rgba(245, 78, 0, 0.14);
+    --sel:#3b82f6;
+    --sel-soft:rgba(59, 130, 246, 0.14);
+    --green:#4ade80;
+    --red:#f87171;
+    --danger:#ef4444;
+    --card:#1a1b1f;
+    --c-accent:#f54e00;
+    --c-green:#4ade80;
+    --c-cyan:#22d3ee;
+    --c-violet:#a78bfa;
+    --c-amber:#fbbf24;
+    --c-slate:#94a3b8;
+    --c-red:#ff6b6b;
+    --c-blue:#7aa2ff;
+    --c-pink:#f783ac;
+    --c-black:#000000;
+    --c-white:#ffffff;
+  }
+</style><defs><linearGradient id="gobi-note-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2f36"/><stop offset="1" stop-color="#18191c"/></linearGradient></defs><g transform="translate(149.5447695700683,-62.43415717563997)"></g><g data-ar-node="nb" transform="translate(24.544769570068297,25.565842824360033) rotate(1 90 32)"><rect x="1" y="1" width="178" height="62" rx="12" fill="url(#gobi-note-grad)"/><path d="M161 63 L179 45 L179 63 Z" fill="#94a3b8" fill-opacity="0.5"/><text x="89" y="17.75" font-size="11" font-weight="400" fill="#8a8a92" font-family="&#39;JetBrains Mono&#39;, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="1.21">NOTE</text><text x="89" y="32.75" font-size="14" font-weight="650" fill="#e8e8ea" font-family="&#39;Inter&#39;, ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" text-anchor="middle" letter-spacing="-0.14">consignment pallet</text><text x="89" y="51.75" font-size="14" font-weight="650" fill="#e8e8ea" font-family="&#39;Inter&#39;, ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" text-anchor="middle" letter-spacing="-0.14">scanned</text></g></svg>

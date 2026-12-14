@@ -35,7 +35,7 @@
  * PURE: no React, no store writes, no pushHistory, no I/O — not even a
  * clock. Board identity (id/updatedAt/preset) is a SURFACE concern and is
  * carried over from `current` untouched; the caller re-stamps updatedAt
- * when it commits. The name follows the text (the grammar authors it). */
+ * when it commits. The header follows the text — name AND direction (GOBI-HEADER, t_dd4a49a6). */
 
 import type {BoardDoc} from './boardDoc';
 import type {FlowEdge, FlowNode} from './flowTypes';
@@ -130,5 +130,15 @@ export function applyGobiDoc(current: BoardDoc, compiled: GobiDocument): BoardDo
      what it authors. Wholesale rebuild abolished. */
   const edges = reconcileEdges(current.edges, fresh.edges, spoken);
 
-  return {...current, name: compiled.name, nodes, edges};
+  const out = {...current, name: compiled.name, nodes, edges};
+  /* GOBI-HEADER (t_dd4a49a6): direction folds in like the name — but only a
+   * SPOKEN one (SWEEP-REPAIR t_880df324): an unspoken direction UN-AUTHORS the
+   * key (delete, never `direction: undefined`) so a header-less board
+   * serialises byte-identically — absent == the TB default (SPEC round trip;
+   * materialising the seed grew pre-header boards by `"direction":"TB",` =
+   * 17 B: unisurf-desc-data A3, unisurf-lock-seam B11d). A line removed from
+   * the text un-authors the value (folds back to the unspoken default). */
+  if (compiled.direction === undefined) delete out.direction;
+  else out.direction = compiled.direction;
+  return out;
 }

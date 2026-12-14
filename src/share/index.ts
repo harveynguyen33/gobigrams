@@ -17,8 +17,8 @@ export const SHARE_KEY = 'b';
 /** The ONE home of the prod host (harness S5d): logic below never spells the
  *  domain again. `typeof location` guards Node imports of this module. */
 export const SHARE_BASE_URL =
-  typeof location !== 'undefined' && location.origin.includes('gobigrams.tech-goblin.com')
-    ? 'https://gobigrams.tech-goblin.com/'
+  typeof location !== 'undefined' && location.origin.includes('gobigrams.techgoblin.dev')
+    ? 'https://gobigrams.techgoblin.dev/'
     : (typeof location !== 'undefined' ? location.origin + '/' : '');
 
 /** Build the full share URL for a board doc. */

@@ -1,11 +1,11 @@
 {
   "name": "@techgoblin/gobi-mcp",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
-  "description": "The .gobi AI-agent door — a stdio MCP server over @techgoblin/gobi-core: gobi_validate / gobi_render / gobi_png / gobi_describe.",
+  "description": "The .gobi AI-agent door \u2014 a stdio MCP server over @techgoblin/gobi-core: gobi_validate / gobi_render / gobi_png / gobi_describe.",
   "license": "MIT",
   "author": "Harvey Nguyen <harvey.nguyen33@gmail.com> (https://github.com/harveynguyen33)",
-  "homepage": "https://gobigrams.tech-goblin.com",
+  "homepage": "https://gobigrams.techgoblin.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/harveynguyen33/gobigrams.git",
@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@techgoblin/gobi-core": "^0.4.2",
+    "@techgoblin/gobi-core": "^0.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

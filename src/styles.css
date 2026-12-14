@@ -28,7 +28,7 @@
   --border-strong: #33343a;
   --fg: #e8e8ea;
   --dim: #8a8a92;
-  --dim2: #63636b;
+  --dim2: #84848a;
   --acc: #f54e00;
   --sel: #3b82f6;
   --sel-soft: rgba(59, 130, 246, 0.14);
@@ -36,10 +36,10 @@
      Dark themes get a stronger 3-layer halo because the dark canvas ring a
      12px pad samples saturates well below the acceptance bar with the lighter
      universal values; measured dark lit dL 0.1237 (bar 0.06). */
-  --hl-b: 1.5; --hl-r1: 3px; --hl-a1: 95%;
-  --hl-r2: 12px; --hl-a2: 85%;
-  --hl-r3: 24px; --hl-a3: 70%;
-  --hl-pb: 1.12; --hl-pr1: 4px; --hl-pa1: 95%; --hl-pr2: 16px; --hl-pa2: 85%;
+  --hl-b: 1.28; --hl-r1: 3px; --hl-a1: 65%;
+  --hl-r2: 12px; --hl-a2: 32%;
+  --hl-r3: 24px; --hl-a3: 12%;
+  --hl-pb: 1.06; --hl-pr1: 2px; --hl-pa1: 45%; --hl-pr2: 10px; --hl-pa2: 15%;
   /* M / D2 — this pair used to be a self-reference cycle (var(--acc-tint)),
      so BOTH resolved to the empty string and every `--acc-soft` fill in the
      dark theme painted transparent. Real values now. INTENTIONAL visual
@@ -120,17 +120,17 @@
   --border-strong: #d4d4d8;
   --fg: #18181b;
   --dim: #52525b;
-  --dim2: #82828c;
+  --dim2: #6c6c75;
   --acc: #c2410c;
   --acc-soft: color-mix(in srgb, var(--acc) 10%, transparent);
   --sel: #2563eb;
   --sel-soft: color-mix(in srgb, var(--sel) 12%, transparent);
   /* HIGHLIGHT-WEIGHT (2026-11-15): light-theme halo; layer 3 stays alpha-0
      so all themes share one filter shape. Measured dL in the round harness. */
-  --hl-b: 1.22; --hl-r1: 3px; --hl-a1: 55%;
-  --hl-r2: 16px; --hl-a2: 30%;
+  --hl-b: 1.05; --hl-r1: 2px; --hl-a1: 7%;
+  --hl-r2: 12px; --hl-a2: 20%;
   --hl-r3: 24px; --hl-a3: 0%;
-  --hl-pb: 1.1; --hl-pr1: 3px; --hl-pa1: 15%; --hl-pr2: 14px; --hl-pa2: 31%;
+  --hl-pb: 1.02; --hl-pr1: 2px; --hl-pa1: 6%; --hl-pr2: 10px; --hl-pa2: 14%;
   --green: #15803d;
   --red: #b91c1c;
   --danger: #b91c1c;
@@ -183,8 +183,8 @@
   --border: #e2d8c6;
   --border-strong: #cfc2ab;
   --fg: #2b2620;
-  --dim: #7a6f60;
-  --dim2: #9c9184;
+  --dim: #6b6053;
+  --dim2: #6f665c;
   --acc: #8a2e05;
   --acc-soft: color-mix(in srgb, var(--acc) 10%, transparent);
   --sel: #1e3a8a;
@@ -192,13 +192,13 @@
   /* HIGHLIGHT-WEIGHT (2026-11-15): paper halo — same shape as light; the peer
      wide layer is bumped vs the old 12px@20% because paper peer measured just
      under the 0.02 bar with it. */
-  --hl-b: 1.22; --hl-r1: 3px; --hl-a1: 55%;
-  --hl-r2: 16px; --hl-a2: 30%;
+  --hl-b: 1.05; --hl-r1: 2px; --hl-a1: 7%;
+  --hl-r2: 12px; --hl-a2: 20%;
   --hl-r3: 24px; --hl-a3: 0%;
   /* HL-PEER-BRIGHT: paper's peer needs its OWN values — the shared light
      values measured paper peer at 0.0578, over the hierarchy cap
      (lit 0.1061 - 0.05 = 0.0561); these land it just inside. */
-  --hl-pb: 1.1; --hl-pr1: 3px; --hl-pa1: 15%; --hl-pr2: 14px; --hl-pa2: 31%;
+  --hl-pb: 1.02; --hl-pr1: 2px; --hl-pa1: 6%; --hl-pr2: 10px; --hl-pa2: 14%;
   --green: #14532d;
   --red: #991b1b;
   --danger: #991b1b;
@@ -243,11 +243,19 @@
   --border-strong: #2b3a5e;
   --fg: #dbe4ff;
   --dim: #8b9ac0;
-  --dim2: #6b7a9e;
+  --dim2: #7e8cae;
   --acc: #ff7a45;
   --acc-soft: color-mix(in srgb, var(--acc) 12%, transparent);
   --sel: #6c9dff;
   --sel-soft: color-mix(in srgb, var(--sel) 16%, transparent);
+  /* ROUND AG (2026-11-27) — per-theme hover halo, from FIGURE_HIGHLIGHTS
+     (packages/gobi/src/model/export/figureThemes.ts); the parity gate
+     checks/round-hover-theme.mjs keeps the app CSS and the exporter's five
+     per-theme blocks in lockstep. */
+  --hl-b: 1.24; --hl-r1: 3px; --hl-a1: 60%;
+  --hl-r2: 12px; --hl-a2: 28%;
+  --hl-r3: 24px; --hl-a3: 10%;
+  --hl-pb: 1.05; --hl-pr1: 2px; --hl-pa1: 40%; --hl-pr2: 10px; --hl-pa2: 14%;
   --green: #5eead4;
   --red: #ff8a80;
   --danger: #ff8a80;
@@ -297,6 +305,12 @@
   --acc-soft: color-mix(in srgb, var(--acc) 20%, transparent);
   --sel: #00ffff;
   --sel-soft: color-mix(in srgb, var(--sel) 20%, transparent);
+  /* ROUND AG (2026-11-27) — per-theme hover halo; contrast gets a crisp
+     1-2px rim instead of a bloom (accessibility theme). */
+  --hl-b: 1.40; --hl-r1: 1px; --hl-a1: 80%;
+  --hl-r2: 3px; --hl-a2: 40%;
+  --hl-r3: 24px; --hl-a3: 0%;
+  --hl-pb: 1.10; --hl-pr1: 1px; --hl-pa1: 60%; --hl-pr2: 3px; --hl-pa2: 25%;
   --green: #80ff80;
   --red: #ff8080;
   --danger: #ff8080;
@@ -355,7 +369,7 @@
      paints the four `resize-control.line` borders from this variable, so
      pointing it at the selection colour drew a full-perimeter blue line ON the
      node's own edge: a second selection-coloured border beside the real ring.
-     Left to React Flow's own default (#3367d9) because the line controls now
+     Left to React Flow's own default indigo because the line controls now
      paint no border-width at all (see `.resize-line` below) — the value is
      unreachable either way, and NOT declaring it means re-enabling the lines
      later cannot silently restore the double border.
@@ -680,7 +694,7 @@ body {
 .pal-item:hover { border-color: var(--sel); transform: translateX(2px); }
 .pal-item:active { cursor: grabbing; }
 .pal-swatch {
-  width: 30px; height: 24px; border-radius: 6px; flex: none;
+  width: 40px; height: 30px; border-radius: 6px; flex: none;
   display: grid; place-items: center;
   /* No background. A filled swatch painted `--surface` on top of the row's
      `--elevated`, which reads as a stray WHITE chip inside the light theme
@@ -689,7 +703,13 @@ body {
   background: transparent;
 }
 .pal-swatch span { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; }
+/* PAL-PREVIEW (LEDGER-3 P3-19) 2026-12-10 — the row exists to show what a
+   shape looks like, and the preview was 26x18 in a 197x63 row: 3.8% of the
+   row's own area. Scoped to the palette on purpose — `shapes.tsx` draws the
+   same 26x18 svg for the hint sheet and the inspector, so the attribute stays
+   and the CSS box grows here only (viewBox scales, no geometry change). */
 .shape-preview { display: block; overflow: visible; }
+.pal-swatch .shape-preview { width: 36px; height: 25px; }
 .pal-meta { display: flex; flex-direction: column; line-height: 1.25; }
 .pal-meta small { color: var(--dim); font-size: var(--fs-sm); font-family: var(--mono); }
 /* HARVEY 2026-10-13 — the search row's source line: WHO (diagram language) and
@@ -755,6 +775,14 @@ body {
 .lib-cat-n {
   font-size: var(--fs-xs); padding: 1px 4px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--border); color: var(--dim);
+}
+/* PACK-4B (2026-12-10) — the default-open section was already marked in the
+   DOM (data-default-open on .lib-cat-head) but invisible; the chip names it
+   so a board's namesake section is identifiable at a glance. --dim2 cleared
+   4.5:1 (LEDGER-3 P3, 1a0d277); text-transform:none overrides the header's
+   uppercase so the word reads in the app's lowercase voice. */
+.lib-cat-suggested {
+  flex: none; font-size: var(--fs-2xs); color: var(--dim2); text-transform: none;
 } /* AP-1: was --dim2 (3.12:1) — a text badge, not a placeholder */
 .lib-cat .palette { margin-top: 6px; }
 
@@ -914,7 +942,10 @@ body {
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 
 /* ---------- canvas ---------- */
-.canvas-wrap { position: relative; background:
+.canvas-wrap { /* the pane's field is the theme's own --bg; React Flow's dark default #141414 must not win */
+  --xy-background-color: var(--bg);
+  --xy-minimap-background-color: var(--surface);
+  position: relative; background:
   radial-gradient(1200px 600px at 20% -10%, var(--canvas-glow), transparent 60%),
   var(--bg); }
 /* controls (zoom) — dark theme */
@@ -3108,11 +3139,14 @@ kbd {
   z-index: 60;   /* above `.panel` (8) and the toolbar (5), below .tooltip (9999) */
   max-height: none;
 }
+/* PACK-4B (2026-12-10) — the search field sits between the storage readout
+   and the list; the input look itself comes from .lib-search-input. */
+.boards-search { margin: 0 0 8px 0; }
 .boards-list {
   display: flex; flex-direction: column; gap: 2px;
   overflow-y: auto; max-height: 300px;   /* ITEM B — the list owns the scroll */
 }
-.boards-item { flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; }
+.boards-item { flex-direction: row; align-items: center; gap: 8px; padding: 7px 10px; }
 .boards-item.current { background: var(--elevated); box-shadow: inset 2px 0 0 var(--acc); }
 .boards-item .boards-item-name {
   font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -3120,6 +3154,15 @@ kbd {
   display: block;
 }
 .boards-item .boards-item-meta { color: var(--dim); font-size: var(--fs-sm); }
+/* P3-7 (2026-12-11) — the row's layout map (the history-dialog thumb
+   grammar, at board scale). The text column keeps min-width: 0 so the name's
+   ellipsis still works next to the thumb; the svg box is fixed 84x47 inside
+   the existing 63px row, so the popover's height and scroll are unchanged.
+   Paint copies the .hd-thumb tokens — no new hex values. */
+.boards-item-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.boards-thumb { flex: 0 0 auto; }
+.boards-thumb rect { fill: var(--elevated); stroke: var(--dim2); }
+.boards-thumb line { stroke: var(--border-strong); }
 .boards-empty { color: var(--dim); font-size: var(--fs-md); padding: 8px 10px; }
 /* AT-1/AT-4 — the storage-mode line + the local-mode storage readout. Small,
    dim, one line each; never a modal (spec: no scare modals, no dead buttons). */
@@ -3260,6 +3303,12 @@ kbd {
   color: var(--fg); font-size: var(--fs-md); font-weight: 600;
 }
 .gsc-head-btn:hover .gsc-title { color: var(--sel); }
+
+/* UA-FONT (LEDGER-3 P3-9/P3-10) — form controls do NOT inherit font-family; a
+   <button> falls back to the UA's 'Arial 13.3333px'. These two carry their own
+   text, so the template names and the checklist header were rendering in Arial
+   while the rest of the app is Inter. Measured: 6 text controls in Arial. */
+.tg-tile, .gsc-head-btn { font-family: inherit; }
 .gsc-count { font-family: var(--mono); font-size: var(--fs-sm); color: var(--dim); }
 .gsc-n { color: var(--green); }
 .gsc-chev { color: var(--dim); transform: rotate(-90deg); }
@@ -3470,6 +3519,17 @@ kbd {
 }
 .note-node {
   position: relative;
+  /* P3-21b (2026-12-13, Harvey's A3 report) — THE CARD FILLS THE WRAPPER THE
+     RESIZER WRITES. Measured before this rule: a note dragged from 44 to 164
+     painted a 41.5px card inside a 164px wrapper — 122px of INVISIBLE box that
+     still took the click, was drawn by the minimap (164) and exported at 164,
+     because every consumer reads the wrapper. `min-height` (not `height`) so a
+     note whose TEXT is taller than its box still grows the card past the
+     wrapper instead of clipping the words — and the card's own height stays
+     `auto`, which is what keeps `.note-body`'s `min-height: 100%` INDEFINITE
+     and the P3-21 fit reading CONTENT (a definite card would make the body
+     fill it and the fit would ratchet +22px a pass). */
+  min-height: 100%;
   border-left: none; padding: 10px 14px 12px;
   box-shadow: 1px 1px 3px color-mix(in srgb, var(--shadow) 60%, transparent), 3px 4px 8px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
@@ -3515,7 +3575,7 @@ kbd {
   height: 44px; max-width: none; padding: 0 12px 0 14px;
   border: none; border-radius: 14px 14px 0 0;
   background: transparent; font-size: calc(var(--fs-md) * var(--ts-scale, 1));
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: 6px; pointer-events: none;
 }
 
 /* =====================================================================
@@ -4390,11 +4450,20 @@ kbd {
      30x30 CSS px without changing the painted size or the node's layout —
      WCAG 2.2 SC 2.5.8 asks for 24x24 minimum. Keep in sync with
      `HANDLE_HIT_MARGIN_PX` in `src/touch.ts`. */
+  /* A6 (LEDGER-4) 2026-12-14 — the ring above is fixed CSS px, but the whole
+     canvas scales with the viewport transform: at the app's fit zoom (~0.33)
+     it measured ~10 screen px and the dot ~7, under the 24x24 screen-px floor.
+     Read the live zoom from `--ds-zoom` (written by ZoomPill.tsx) and grow
+     the ring so its SCREEN size never drops below 24:
+     target = max(30px, 24px / zoom); inset = (20px - target) / 2. At 100%
+     zoom that is the same -5px ring as before — the mouse rendering and the
+     painted 20px dot are untouched. The 5px margin at 100% stays
+     `HANDLE_HIT_MARGIN_PX`. */
   .react-flow__handle::after,
   .tnode .react-flow__handle.tnode-h::after {
     content: '';
     position: absolute;
-    inset: -5px;
+    inset: calc((20px - max(30px, 24px / var(--ds-zoom, 1))) / 2);
     border-radius: 50%;
   }
 }
@@ -4433,6 +4502,36 @@ kbd {
   .panel-toggle[data-panel-toggle="left"] { left: max(4px, calc(var(--left-w, 232px) - 22px)); }
   .panel-toggle[data-panel-toggle="right"] { right: max(4px, calc(var(--right-w, 288px) - 22px)); }
 }
+
+/* S3.7 — three coarse-pointer defects measured 2026-12-13 at 393x852 (iPhone
+   14/15 logical viewport, `hasTouch` + `isMobile`; arm `checks/round-touch.mjs`).
+   Before this block, all three were measured on a real coarse pointer:
+     1. EVERY text field computed a 12px size (8 of them: the shape search,
+        title, body, colour hex ×3, the number field, the note textarea). iOS
+        Safari ZOOMS the page when a field under 16px takes focus and does not
+        zoom back, so the first tap in search leaves the tool half off-screen.
+        16px is the only floor iOS documents behaviour for.
+     2. `.gsc-head-btn` 196x15 and `.gsc-x` 20x20 — the Getting-started header and
+        its close — under the 24x24 floor (WCAG 2.2 SC 2.5.8).
+     3. `.react-flow__resize-control.handle` is a 10px grip whose `::after` hit
+        ring reaches 22x22, i.e. 2px short of the same floor, and a corner grip
+        is the one control that MUST be hittable with a finger.
+   The grip stays 10px PAINTED (a 24px corner dot would cover the node); only the
+   transparent ring grows to 24x24. Nothing here touches a mouse layout. */
+@media (pointer: coarse) {
+  /* var(--fs-2xl) is the 16px the floor needs; a literal here would be the only
+     raw px font-size outside the token block (round-aq-scales AQ.2). */
+  .app input, .app textarea, .app select { font-size: var(--fs-2xl); }
+  .gsc-head-btn { min-height: 24px; }
+  .gsc-x { width: 24px; height: 24px; }
+  .react-flow__resize-control.handle::after { inset: -7px; }
+}
+
+/* A8: a node is a Tab stop with no focus ring (React Flow ships
+   `.react-flow__node.selectable:focus-visible { outline: none }`, 0,2,1 — the
+   same selector here wins on file order). Keyboard users could not see focus
+   before nudging; `:focus-visible` so a mouse click leaves no ring. */
+.react-flow__node.selectable:focus-visible { outline: 2px solid var(--sel); outline-offset: 3px; }
 
 /* ---- 5. BUTTONS — nothing to add. The F5 node-toolbar icon buttons that used
    to be called out here are GONE (ITEM 2b, 2026-09-18): the strip no longer
@@ -4525,10 +4624,12 @@ kbd {
        (only `min-height: 100%`) — hence `.node { height: 100% }`,
        which makes the chain definite so the cap binds.
      · `.label-text` / `.note-body`: their containing block is their own kind's
-       root. `.note-node` already declares `height: 100%`, so the cap binds there
-       with no extra rule; `.label-node` declared only `min-height: 100%`, so the
-       root takes `height: 100%` below — and with it `min-height: 100%` stays
-       satisfied, because the used height can never be under it.
+       root. `.note-node` carries `min-height: 100%` (see the P3-21b block below:
+       it FILLS the wrapper the resizer writes, and still grows past it when the
+       text is taller), so the cap binds there with no extra rule; `.label-node`
+       declared only `min-height: 100%`, so the root takes `height: 100%` below —
+       and with it `min-height: 100%` stays satisfied, because the used height can
+       never be under it.
      In BOTH cases the percentage is indeterminate exactly when the React Flow
    wrapper carries no stored size — the demo board's `n100`, the flowchart `a11`
    annotation — and there the box keeps sizing to its own content exactly as it
@@ -4611,6 +4712,15 @@ kbd {
 .node .lo-title > span:last-child,
 .group-label > span { min-width: 0; }
 .node-kicker, .node-title, .node-sub, .node-metric { overflow-wrap: break-word; word-break: normal; }
+/* NOT CLAMPED — measured and rejected 2026-12-10 (LEDGER-3 P3-24).
+   A `-webkit-line-clamp` on the title span does stop the height ratchet, but in
+   this centred flex row it does not land where it claims: with a 469-char title
+   the span painted 35px (2 lines) against a 221px scrollHeight, so the node
+   stopped growing AND the text became less readable than the tall node it
+   replaced. Not a trade worth shipping. The full text now rides the span's
+   `title` attribute (DiagramNode.tsx), so truncation is at least answerable.
+   The ratchet itself needs a writer that can LOWER on a shrink, which touches
+   the measure path the exporter reads — a separate round, not a CSS line. */
 /* label-only flowchart body: clipped horizontally by its own box; its
    `min-height: 100%` stays declared and stays inert (see the header). */
 .node .lo-body { overflow: hidden; overflow-wrap: break-word; word-break: normal; }
@@ -5550,6 +5660,12 @@ kbd {
    is the same class of side decoration: symmetric 34%/34% centres the band
    (92.8px at 290) with 14.5px of clear air past the badge. */
 .node.shape-actor.body-inset      { --body-inset: 2% 34% 2% 34%; }
+
+/* ACTIVATION-LABEL (LEDGER-2 S1) — a 30x220 ISO bar carries no label; the 137px
+   title element spilled 107px onto the canvas. Canvas hides it here, the
+   DOM-less export skips it in buildNodeRows; the inspector still edits the data. */
+.node.shape-activation .lo-title,
+.node.shape-activation .lo-sub { display: none; }
 .node.shape-subprocess.body-inset,
 .node.shape-internalstorage.body-inset { --body-inset: 2% 16% 2% 16%; }
 /* ============================================================
@@ -5557,7 +5673,11 @@ kbd {
    palette; two-pane: controls left, live preview right. Tokens only —
    zero new literal colours (the hex ratchet holds).
    ============================================================ */
-.em-overlay { z-index: 60; }
+/* PACK-4A (2026-12-10): position: fixed anchors the two real modals (Share,
+   Export) to the VIEWPORT, not the canvas column — the old absolute overlay
+   measured [232,0,920,900] on 1440x900, and a click in the library while a
+   modal was open still mutated the board behind it. z-index stays 60. */
+.em-overlay { position: fixed; inset: 0; z-index: 60; }
 .em-modal {
   position: relative; /* MODAL-DOORS: the .em-close X anchors to the card */
   display: flex; flex-direction: column; gap: var(--space-3, 12px);
@@ -5623,7 +5743,7 @@ kbd {
 }
 .em-seg button.on { color: var(--fg); border-color: var(--acc); background: var(--acc-soft); }
 .em-seg button:disabled { opacity: .4; cursor: not-allowed; }
-.em-note { font-size: var(--fs-2xs); color: var(--dim2); }
+.em-note { font-size: var(--fs-xs); color: var(--dim2); }
 /* F3 (2026-11-20, t_8cfc79b0) — the reserved explainer slot (AGENTS.md UI
    render isolation, owner-ruled): .em-expl holds every format-dependent note
    in the left pane. min-height = the TALLEST format's measured stack — pdf's
@@ -5645,12 +5765,23 @@ kbd {
 }
 .em-go:disabled { opacity: .45; cursor: not-allowed; }
 .em-go.secondary { background: var(--surface); color: var(--fg); border: 1px solid var(--border); }
+/* ROUND AH (t_6907d6ea) — the Export + Copy-image row, and the copy outcome
+   in ONE reserved-height status line (render-isolation: text appearing or
+   clearing never moves the row above it). */
+.em-actions { display: flex; gap: 8px; align-items: center; }
+.em-status { min-height: 16px; font-size: var(--fs-2xs); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .em-import { margin-top: var(--space-3, 12px); border-top: 1px solid var(--border); padding-top: var(--space-3, 12px); display: flex; flex-direction: column; gap: var(--space-2, 8px); }
+/* EM-TA-CODE (LEDGER-3 P3-16) 2026-12-10 — this field holds .gobi SOURCE, and
+   it was the only code field in the app set in proportional type: `font:
+   inherit` + --fs-xs = 10px Inter, measured 232x114, four sizes below the code
+   pane's mono 11px. A grammar you read character by character gets the mono
+   face and the pane's size; the height grows so eight declarations are visible
+   without scrolling. Measured after: JetBrains Mono 11px. */
 .em-ta {
-  font: inherit; font-size: var(--fs-xs); color: var(--fg);
+  font-family: var(--mono); font-size: var(--fs-sm); color: var(--fg);
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--r-md, 8px); padding: var(--space-2, 8px);
-  resize: vertical; min-height: 70px;
+  resize: vertical; min-height: 150px;
 }
 /* GOBI-2 — the .gobi door's compile errors: ONE ROW PER ERROR, the position
    first in the mono face so a column of line:col reads as a single gutter.
@@ -5675,6 +5806,12 @@ kbd {
   background: var(--surface); padding: var(--space-3, 12px);
 }
 .em-img { max-width: 100%; height: auto; display: block; }
+/* ROUND AH (t_6907d6ea) — transparent export preview: a CSS-only checkerboard
+   behind the artifact so see-through areas are actually visible. Uses the
+   per-theme --dots token (already tuned per theme); no asset file. */
+.em-stage.em-alpha {
+  background: repeating-conic-gradient(var(--dots) 0 25%, transparent 0 50%) 50% / 16px 16px;
+}
 .em-code {
   font: inherit; font-size: var(--fs-2xs); color: var(--dim);
   white-space: pre-wrap; word-break: break-word; margin: 0;
@@ -6164,7 +6301,7 @@ kbd {
    old inline act pushed the selected row's size text ~52px left (the
    owner's "các column nếu đổi tên sẽ bị lệch"). */
 .hd-icon-btn {
-  display: grid; place-items: center; width: 26px; border-radius: 7px;
+  display: grid; place-items: center; width: 26px; height: 24px; border-radius: 7px;
   background: transparent; border: 1px solid transparent; color: var(--dim);
 }
 .hd-icon-btn:hover { background: var(--surface); border-color: var(--border); color: var(--fg); }

@@ -1,7 +1,7 @@
 /* STEP-5-MCP (task t_640282d6) — @techgoblin/gobi-mcp: the AI-AGENT DOOR over
  * the .gobi core (SPEC-GOBI-CORE §D / Step 5).
  *
- * WHAT THIS IS: a stdio MCP server exposing four tools + one prompt. MCP is
+ * WHAT THIS IS: a stdio MCP server exposing five tools + one prompt. MCP is
  * the portable answer — Hermes, Claude Code, Codex and Cursor all speak it,
  * and it needs no browser, no token, no network: the server runs as a local
  * child process.
@@ -42,8 +42,11 @@ import {
   DEFAULT_METRICS,
   EXPORT_TOKENS,
   THEME_CSS,
+  boardDocToGobi,
   compileGobi,
   describeGobiDocument,
+  gobiVocabulary,
+  lossLines,
   renderGobiDocument,
   tableMeasurer,
   tokensFromCss,
@@ -250,6 +253,62 @@ server.registerTool('gobi_describe', {
 }, async ({text}) => {
   const c = compiled(text);
   return {content: [{type: 'text' as const, text: JSON.stringify(c.ok ? {ok: true, describe: describeGobiDocument(c.doc)} : {ok: false, errors: c.errors})}]};
+});
+
+/* P7 (t_ae65174a) — the board→text door: a canvas BoardDoc JSON in, .gobi
+ * text + the loss report out. The loss strings are lossLines()' — the SAME
+ * derivation the pane status line and the emitted file header carry. */
+const boardNodeArg = z.object({
+  id: z.string(),
+  type: z.string().optional(),
+  parentId: z.string().optional(),
+  zIndex: z.number().optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+const boardEdgeArg = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  label: z.string().optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+
+server.registerTool('gobi_board_to_text', {
+  title: 'Export a board to .gobi text',
+  description: 'The inverse door: a canvas board JSON (name, nodes, edges — '
+    + 'the shapes gobi_board_to_text round-trips) into .gobi source. Emits the '
+    + 'DOCUMENT, never coordinates. The result carries `loss`: what the text '
+    + 'does NOT carry (positions always; rotation/locked/z-order/collapsed '
+    + 'when present; synthesized label pins reported but kept out of the file '
+    + 'header; nodes outside the vocabulary are skipped and NAMED, never '
+    + 'silently dropped). The strings equal the file header the text itself '
+    + 'carries.',
+  inputSchema: {
+    board: z.object({
+      name: z.string(),
+      direction: z.enum(['LR', 'TB']).optional(),
+      nodes: z.array(boardNodeArg).min(1),
+      edges: z.array(boardEdgeArg).default([]),
+    }),
+  },
+}, async ({board}) => {
+  type InDoc = Parameters<typeof boardDocToGobi>[0];
+  const doc = {...board, id: 'mcp-board', updatedAt: 0} as InDoc;
+  const out = boardDocToGobi(doc);
+  return {content: [{type: 'text' as const, text: JSON.stringify({ok: true, text: out.text, skipped: out.skipped, loss: out.loss, header: lossLines(out.loss)})}]};
+});
+
+server.registerTool('gobi_vocabulary', {
+  title: 'The .gobi language vocabulary',
+  description: 'The WHOLE .gobi language as ONE machine projection of the '
+    + 'registries: every kind (eyebrow, geometry, legal attributes), every '
+    + 'node/edge attribute with its value enum, every board key, one example '
+    + 'document. Read this BEFORE writing — the other tools answer after '
+    + 'a wrong guess.',
+  inputSchema: {},
+}, async () => {
+  const v = gobiVocabulary();
+  return {content: [{type: 'text' as const, text: JSON.stringify({ok: true, vocabulary: v})}]};
 });
 
 server.registerPrompt('write-gobi', {

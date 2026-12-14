@@ -104,6 +104,27 @@ const classify = (n: FlowNode): {head: string; cols: {line: string; colId?: stri
     const attrs: string[] = [];
     const color = typeof d.colorKey === 'string' ? d.colorKey : '';
     if (color !== 'cyan' && GOBI_COLOR_KEYS.includes(color)) attrs.push(`color:${color}`);
+    /* P2 — the MATRIX reading re-emits as pipe rows (§2.11): the header first,
+     * then the body rows, bands as their single cell. `word` quotes what the
+     * ident grammar refuses (spaces, `|` inside a string is safe — the lexer
+     * reads strings whole), so the reparse yields the same cell texts. */
+    const m = d.matrix as {header?: unknown[]; rows?: {cells?: unknown[]; band?: boolean}[]} | undefined;
+    if (m && Array.isArray(m.header)) {
+      const cell = (v: unknown) => word(String(v ?? ''));
+      const rows = [
+        /* 'h' — the header row's lineOf key (the id tableRelEnd falls back to
+           when a table has no columns; never a canvas handle on a matrix) */
+        {line: `  ${m.header.map(cell).join(' | ')} ;`, colId: 'h'},
+        ...(Array.isArray(m.rows) ? m.rows.map((r, i) => ({
+          /* the row's CANVAS id (the handle ids the grid renders are c<i+1>) —
+             so lineOf covers matrix rows exactly like ERD columns */
+          line: `  ${(Array.isArray(r.cells) ? r.cells : []).map(cell).join(' | ')} ;`,
+          colId: `c${i + 1}`,
+        })) : []),
+      ];
+      const tail = attrs.length ? ` ${attrs.join(' ')}` : '';
+      return {head: `${word(n.id)} = table ${str(String(d.name ?? n.id))}${tail} {`, cols: rows};
+    }
     const columns: Columnish[] = Array.isArray(d.columns) ? (d.columns as Columnish[]) : [];
     const cols = columns.map((c) => {
       /* UNISURF-S7 — ref:<target id> closes the loop the drag opened; the
@@ -198,19 +219,121 @@ export type BoardDocToGobiResult = {
   lineOf: Map<string, number>;
   /** Nodes outside the vocabulary — never emitted, never lost by a commit. */
   skipped: number;
+  /** P7 (t_ae65174a): what the text does NOT carry — ONE derivation, three
+   * renderings (the pane status line, the MCP board_to_text result, and the
+   * `# gobi-loss:` header comments inside `text` itself). */
+  loss: GobiLossReport;
 };
 
+/* ---------------------------------------------------------------- loss --- */
+
+export type GobiLossOverride = {
+  /** the unspeakable fact, in the disclosure vocabulary ('rotation',
+   * 'locked', 'z-order', 'collapsed', 'label pin'). */
+  what: string;
+  count: number;
+  ids: string[];
+};
+
+/** What this board carries that the `.gobi` text cannot. Positions are
+ * ALWAYS dropped (the language has no coordinates — the compiler lays the
+ * board out); they live here so every rendering can say so, but the in-file
+ * header stays quiet for boards whose only loss is the inherent one. */
+export type GobiLossReport = {
+  droppedPositions: number;
+  droppedOverrides: GobiLossOverride[];
+  /** edges that died with a skipped endpoint — undeclared in the text. */
+  droppedEdges: string[];
+  /** the skipped nodes that killed at least one edge — the CAUSE the
+   * disclosure line names (an edge id tells a reader nothing). */
+  skippedEndpoints: string[];
+  skippedNodes: {id: string; kind: string}[];
+};
+
+const OVERRIDE_ORDER = ['rotation', 'locked', 'z-order', 'collapsed', 'label pin'];
+/** 'label pin' is SYNTHESIZED by the board derive (toBoardDoc) from label
+ * offsets the language cannot carry, so its count is not stable across a
+ * text→board→text cycle (gen1 discloses the synthesis, gen2 has less). It
+ * stays in the report the pane and MCP show — never silently dropped — but
+ * it is QUIET in the file header, whose byte-stability the serialise
+ * harness's idempotence arms assert. */
+const HEADER_QUIET = new Set(['label pin']);
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/* ONE derivation — the pane, the MCP tool and the emitted header all render
+ * THESE strings; nothing else spells the disclosure copy (the P7 harness
+ * asserts that). */
+export function lossLines(loss: GobiLossReport): string[] {
+  const overrides = loss.droppedOverrides.filter((o) => !HEADER_QUIET.has(o.what));
+  const audible = overrides.length > 0 || loss.droppedEdges.length > 0 || loss.skippedNodes.length > 0;
+  if (!audible) return [];
+  const items: string[] = [`position ×${loss.droppedPositions}`];
+  for (const o of overrides) {
+    items.push(`${o.what} ×${o.count}${o.ids.length ? ` (${o.ids.join(', ')})` : ''}`);
+  }
+  if (loss.droppedEdges.length > 0) {
+    const n = loss.droppedEdges.length;
+    items.push(`${n} edge${n === 1 ? '' : 's'} dropped (endpoint${n === 1 ? '' : 's'} not expressible: ${loss.skippedEndpoints.join(', ')})`);
+  }
+  if (loss.skippedNodes.length > 0) {
+    const n = loss.skippedNodes.length;
+    items.push(`${n} node${n === 1 ? '' : 's'} not expressible: ${loss.skippedNodes.map((s) => `${s.id} (${s.kind})`).join(', ')}`);
+  }
+  return items.map((l) => `# gobi-loss: ${l}`);
+}
+
+export function lossReport(doc: BoardDoc): GobiLossReport {
+  const overrides = new Map<string, Set<string>>();
+  const mark = (what: string, id: string): void => {
+    let ids = overrides.get(what);
+    if (!ids) overrides.set(what, (ids = new Set()));
+    ids.add(id);
+  };
+  for (const n of doc.nodes) {
+    const d = (n.data ?? {}) as Record<string, unknown>;
+    if (typeof d.rotation === 'number' && Number.isFinite(d.rotation) && d.rotation !== 0) mark('rotation', n.id);
+    if (d.locked === true) mark('locked', n.id);
+    if (typeof n.zIndex === 'number' && Number.isFinite(n.zIndex) && n.zIndex !== 0) mark('z-order', n.id);
+    if (d.collapsed === true) mark('collapsed', n.id);
+  }
+  for (const e of doc.edges) {
+    if (((e.data ?? {}) as Record<string, unknown>).labelPinned === true) mark('label pin', e.id);
+  }
+  const droppedOverrides: GobiLossOverride[] = OVERRIDE_ORDER.filter((w) => overrides.has(w)).map((what) => {
+    const ids = [...overrides.get(what)!].sort(byId);
+    return {what, count: ids.length, ids};
+  });
+  const skippedNodes: {id: string; kind: string}[] = [];
+  for (const n of doc.nodes) {
+    if (!classify(n)) {
+      const d = (n.data ?? {}) as Record<string, unknown>;
+      skippedNodes.push({id: n.id, kind: String(n.type ?? d.shape ?? 'unknown')});
+    }
+  }
+  const emittable = emittableNodeIds(doc);
+  const dropped = doc.edges.filter((e) => !emittable.has(e.source) || !emittable.has(e.target));
+  const droppedEdges = dropped.map((e) => e.id);
+  const skippedEndpoints = [...new Set(dropped.flatMap((e) => [e.source, e.target]).filter((id) => !emittable.has(id)))].sort(byId);
+  return {droppedPositions: doc.nodes.length, droppedOverrides, droppedEdges, skippedEndpoints, skippedNodes};
+}
+
 export function boardDocToGobi(doc: BoardDoc): BoardDocToGobiResult {
-  const lines: string[] = [`board ${str(doc.name)}`];
+  /* the loss header is prepended BEFORE the emission loop so every lineOf
+     stays 1-based-correct against the text the pane actually shows. */
+  const loss = lossReport(doc);
+  const emittable = emittableNodeIds(doc);
+  const lines: string[] = [...lossLines(loss), `board ${str(doc.name)}`];
+  /* GOBI-HEADER (t_dd4a49a6): re-emit the authored direction header — LR re-spoken so the round trip holds; the TB default stays unspoken (header-less boards keep their exact pane text). */
+  if (doc.direction === 'LR') lines.push('direction LR');
   const lineOf = new Map<string, number>();
   const emitted = new Set<string>();
   let skipped = 0;
 
   /* EMISSION ORDER — canonically by id, NOT the board array order. Measured
    * proof (UNISURF-S1, 2026-11-08): compileGobi emits its doc nodes sorted by
-   * absolute (y, x), layout depends on `direction`, and BoardDoc cannot carry
-   * direction — so a compile of board-ordered text re-sorts differently
-   * (fanout-c: authored LR, re-compiled as the TB default) and the second
+   * absolute (y, x), layout depends on `direction` (BoardDoc carries it only
+   * since GOBI-HEADER, t_dd4a49a6) — so a compile of board-ordered text re-sorts
+   * differently
    * generation differs by line 4. Array order is not a fixpoint for ANY board
    * whose node order differs from the compile's reading order (every
    * hand-placed board included). Id order is a pure function of stable
@@ -259,5 +382,13 @@ export function boardDocToGobi(doc: BoardDoc): BoardDocToGobiResult {
     if (emitted.has(e.source) && emitted.has(e.target)) lines.push(edgeLine(e));
   }
 
-  return {text: `${lines.join('\n')}\n`, lineOf, skipped};
+  /* P7 GUARD — the emit loop must agree with the vocabulary classifier, or
+     the export fails LOUDLY instead of emitting a silently shorter document. */
+  if (emitted.size !== emittable.size) {
+    throw new Error(
+      `boardDocToGobi: emission drifted from emittableNodeIds — emitted ${emitted.size}, emittable ${emittable.size}; refusing to write a silently shorter document`,
+    );
+  }
+
+  return {text: `${lines.join('\n')}\n`, lineOf, skipped, loss};
 }

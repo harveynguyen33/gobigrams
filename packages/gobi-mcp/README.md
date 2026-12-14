@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com">
+  <a href="https://gobigrams.techgoblin.dev">
     <img src="https://raw.githubusercontent.com/harveynguyen33/gobigrams/main/public/brand/npm-card.png" alt="Gobigrams" width="260">
   </a>
 </p>
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com"><b>Website</b></a> ·
+  <a href="https://gobigrams.techgoblin.dev"><b>Website</b></a> ·
   <a href="#when-you-want-this">Use cases</a> ·
   <a href="#install">Install</a> ·
   <a href="#the-four-tools">Tools</a> ·

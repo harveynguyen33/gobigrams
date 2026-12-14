@@ -1,0 +1,15 @@
+board "shape rank — manual breaks"
+direction TB
+intake = terminator "intake"
+triage = process "triage"
+review = decision "reviewed?"
+ship = process "ship"
+notes = note "wait for QA sign-off"
+cleanup = process "archive branch" rank:6
+
+intake -> triage
+triage -> review
+review -> ship "yes"
+review -> triage "fix"
+ship ..> notes "handoff"
+ship -> cleanup

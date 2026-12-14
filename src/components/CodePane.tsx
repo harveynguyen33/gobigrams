@@ -50,6 +50,7 @@ export type CodePaneProps = {
   onToggle: () => void;
   /** the board's display name — the serialiser's `board "…"` header line. */
   name: string;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER: authored header — re-emits `direction LR`; the TB default stays unspoken. */
   nodes: Node[];
   edges: Edge[];
   /** App's stale report while the last commit failed (drives the error bar). */
@@ -75,6 +76,10 @@ export function CodePane(p: CodePaneProps) {
    * re-derived from a stale parse). */
   const lineOf = useRef<Map<string, number>>(new Map());
   const [text, setText] = useState('');
+  /* P7 — the disclosure status line: the strings lossLines derived from the
+   * board's loss report; empty for boards whose only loss is the inherent
+   * one (positions). */
+  const [loss, setLoss] = useState<string[]>([]);
   /* latest-commit-wins: a slow parse from an earlier keystroke must not
    * overwrite the verdict of the newest one. */
   const seq = useRef(0);
@@ -82,8 +87,8 @@ export function CodePane(p: CodePaneProps) {
   staleRef.current = p.stale;
   /* the merge base: the board THIS render knows — a ref so a commit landing
    * between renders folds into the current board, not a stale closure. */
-  const docRef = useRef({name: p.name, nodes: p.nodes, edges: p.edges});
-  docRef.current = {name: p.name, nodes: p.nodes, edges: p.edges};
+  const docRef = useRef({name: p.name, direction: p.direction, nodes: p.nodes, edges: p.edges});
+  docRef.current = {name: p.name, direction: p.direction, nodes: p.nodes, edges: p.edges};
 
   /* The mirror: recompute whenever the board changes. `live` drops the write
    * if the board changed again mid-import; the focus guard is the
@@ -97,18 +102,21 @@ export function CodePane(p: CodePaneProps) {
   useEffect(() => {
     let live = true;
     void (async () => {
-      const {boardDocToGobi} = await import('@techgoblin/gobi-core');
-      const doc = {id: 'code-pane', name: p.name, nodes: p.nodes, edges: p.edges, updatedAt: 0} as unknown as BoardDoc;
+      const {boardDocToGobi, lossLines} = await import('@techgoblin/gobi-core');
+      const doc = {id: 'code-pane', name: p.name, direction: p.direction, nodes: p.nodes, edges: p.edges, updatedAt: 0} as unknown as BoardDoc;
       const out = boardDocToGobi(doc);
       if (!live) return;
       latest.current = out.text;
       lineOf.current = out.lineOf;
+      /* P7 (t_ae65174a) — the status line renders the SAME derivation the
+       * emitted header carries: what this text does NOT carry. */
+      setLoss(lossLines(out.loss));
       if (staleRef.current) return; /* the draft is the owner until it parses */
       if (ta.current && document.activeElement === ta.current) return;
       setText(out.text);
     })();
     return () => { live = false; };
-  }, [p.name, p.nodes, p.edges]);
+  }, [p.name, p.direction, p.nodes, p.edges]);
 
   /* commit on input — no debounce (spec §2: a throttled tab defers a
    * setTimeout by seconds and the board then lies about the text). */
@@ -197,6 +205,17 @@ export function CodePane(p: CodePaneProps) {
         onClick={onCaretMove}
         onKeyUp={onCaretMove}
       />
+      {/* P7 (t_ae65174a) — the disclosure status line: the SAME lossLines
+          strings the exported file's header carries (ONE derivation, three
+          renderings). Rendered only while the loss is audible — the same
+          appear/disappear contract as the error list below it. */}
+      {loss.length > 0 && (
+        <div className="cp-errors" role="status" aria-label="What this text does not carry">
+          {loss.map((l, i) => (
+            <div key={i} className="err">{l.replace(/^# gobi-loss: /, '')}</div>
+          ))}
+        </div>
+      )}
       {/* the closed-world error list: EVERY error (compileGobi collected them
           all in one pass — no second validator), capped at 6 + …and K more
           (spec §4.4). Rendered only while stale; a commit clears it. */}

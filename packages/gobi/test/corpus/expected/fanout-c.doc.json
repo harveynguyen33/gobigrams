@@ -54,7 +54,7 @@
         "h": 145
       },
       "position": {
-        "x": 898,
+        "x": 848,
         "y": 0
       }
     },
@@ -166,7 +166,11 @@
       "fromHandle": "right",
       "toHandle": "left",
       "label": "heartbeat",
-      "dash": "solid"
+      "dash": "solid",
+      "labelOffset": {
+        "x": 17.700000000000045,
+        "y": 0
+      }
     },
     {
       "id": "e5",
@@ -175,7 +179,11 @@
       "fromHandle": "left",
       "toHandle": "right",
       "label": "assignment",
-      "dash": "solid"
+      "dash": "solid",
+      "labelOffset": {
+        "x": 21,
+        "y": 0
+      }
     },
     {
       "id": "e6",
@@ -184,7 +192,11 @@
       "fromHandle": "left",
       "toHandle": "right",
       "label": "assignment",
-      "dash": "solid"
+      "dash": "solid",
+      "labelOffset": {
+        "x": 21,
+        "y": 0
+      }
     }
   ]
 }

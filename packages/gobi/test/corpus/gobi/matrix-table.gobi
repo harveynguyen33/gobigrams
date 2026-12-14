@@ -1,0 +1,22 @@
+board "Tool comparison matrix"
+
+# P2 — the ONE-construct / two-mode table: this block's first row has a "|",
+# so it is a MATRIX (row 1 is the header, the rest are value rows; the
+# one-token row is a single-cell band spanning all columns — R6 §d).
+cmp = table "tool comparison" {
+  "Option"            | mermaid | d2  | gobigrams ;
+  "Runtime"           | browser | cli | browser   ;
+  "Sequence diagrams" | yes     | no  | planned   ;
+  Rendering           ;
+  "Board style"       | "3x3"   | no  | per-board ;
+}
+
+# an ERD table beside it — one kind, two readings on ONE board — and a
+# relationship INTO the matrix, so the pinned SVG carries the row-anchored
+# crow endpoint (matrixRelRowY, preRows=1: the header row counts).
+erds = table "surveyed tools" {
+  name varchar pk;
+  matrix_support bool;
+}
+
+erds -> cmp "F7"

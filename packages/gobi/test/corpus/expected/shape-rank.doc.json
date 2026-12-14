@@ -1,0 +1,181 @@
+{
+  "docVersion": 1,
+  "name": "shape rank — manual breaks",
+  "direction": "TB",
+  "nodes": [
+    {
+      "id": "intake",
+      "kind": "terminator",
+      "label": "intake",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "triage",
+      "kind": "process",
+      "label": "triage",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 219
+      }
+    },
+    {
+      "id": "review",
+      "kind": "decision",
+      "label": "reviewed?",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 438
+      }
+    },
+    {
+      "id": "ship",
+      "kind": "process",
+      "label": "ship",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 658
+      }
+    },
+    {
+      "id": "notes",
+      "kind": "note",
+      "label": "wait for QA sign-off",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": 0,
+        "y": 877
+      }
+    },
+    {
+      "id": "cleanup",
+      "kind": "process",
+      "label": "archive branch",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 1089
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "intake",
+      "to": "triage",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid"
+    },
+    {
+      "id": "e2",
+      "from": "triage",
+      "to": "review",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid"
+    },
+    {
+      "id": "e3",
+      "from": "review",
+      "to": "ship",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "yes",
+      "dash": "solid"
+    },
+    {
+      "id": "e4",
+      "from": "review",
+      "to": "triage",
+      "fromHandle": "top",
+      "toHandle": "bottom",
+      "label": "fix",
+      "dash": "solid"
+    },
+    {
+      "id": "e5",
+      "from": "ship",
+      "to": "notes",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "handoff",
+      "dash": "dashed"
+    },
+    {
+      "id": "e6",
+      "from": "ship",
+      "to": "cleanup",
+      "fromHandle": "right",
+      "toHandle": "top",
+      "dash": "solid",
+      "lane": [
+        {
+          "x": 182,
+          "y": 840
+        },
+        {
+          "x": 182,
+          "y": 978
+        },
+        {
+          "x": 182,
+          "y": 1052
+        }
+      ]
+    }
+  ]
+}

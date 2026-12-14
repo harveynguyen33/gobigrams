@@ -63,7 +63,7 @@
       "id": "coord",
       "type": "goblin",
       "position": {
-        "x": 898,
+        "x": 848,
         "y": 0
       },
       "width": 290,
@@ -279,7 +279,12 @@
       "data": {
         "shape": "bezier",
         "offset": "center",
-        "strokeKey": "slate"
+        "strokeKey": "slate",
+        "labelOffset": {
+          "x": 17.700000000000045,
+          "y": 0
+        },
+        "labelPinned": true
       },
       "label": "heartbeat",
       "markerEnd": {
@@ -303,7 +308,12 @@
       "data": {
         "shape": "bezier",
         "offset": "center",
-        "strokeKey": "slate"
+        "strokeKey": "slate",
+        "labelOffset": {
+          "x": 21,
+          "y": 0
+        },
+        "labelPinned": true
       },
       "label": "assignment",
       "markerEnd": {
@@ -327,7 +337,12 @@
       "data": {
         "shape": "bezier",
         "offset": "center",
-        "strokeKey": "slate"
+        "strokeKey": "slate",
+        "labelOffset": {
+          "x": 21,
+          "y": 0
+        },
+        "labelPinned": true
       },
       "label": "assignment",
       "markerEnd": {

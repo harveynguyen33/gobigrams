@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com">
+  <a href="https://gobigrams.techgoblin.dev">
     <img src="https://raw.githubusercontent.com/harveynguyen33/gobigrams/main/public/brand/npm-card.png" alt="Gobigrams" width="260">
   </a>
 </p>
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com"><b>Website</b></a> ·
+  <a href="https://gobigrams.techgoblin.dev"><b>Website</b></a> ·
   <a href="#when-you-want-this">Use cases</a> ·
   <a href="#the-whole-api-in-five-lines">Quickstart</a> ·
   <a href="#the-language-in-one-block">The language</a> ·
@@ -63,7 +63,7 @@ comp ..> bad   "not ok"
 Everything else in the package exists so those two calls work with **zero** dependencies and **zero**
 environment assumptions. It is not a UI library, it does not draw on a canvas, and it does not need a DOM.
 
-This is the **same compiler and the same emitter** the [Gobigrams editor](https://gobigrams.tech-goblin.com)
+This is the **same compiler and the same emitter** the [Gobigrams editor](https://gobigrams.techgoblin.dev)
 ships, and the byte parity is pinned by a 24-fixture corpus that travels with the package — so the SVG you
 generate in a build script is byte-identical to the one the app exports.
 
@@ -186,7 +186,7 @@ re-implements parsing, layout or drawing.
 
 | Door | What it is |
 |---|---|
-| **Editor** | [gobigrams.tech-goblin.com](https://gobigrams.tech-goblin.com) — the canvas app, which consumes this package |
+| **Editor** | [gobigrams.techgoblin.dev](https://gobigrams.techgoblin.dev) — the canvas app, which consumes this package |
 | **Blog / docs** | server-side render at build time, static SVG in the HTML |
 | **`/embed`** | chrome-less renderer for a shared link |
 | **CLI** | a `node` script for batch rendering in a repo |

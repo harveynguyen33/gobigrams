@@ -1,0 +1,329 @@
+{
+  "docVersion": 1,
+  "name": "Login sequence",
+  "sequence": {
+    "lifelines": [
+      {
+        "id": "usr",
+        "x": 90,
+        "top": 74,
+        "bottom": 686
+      },
+      {
+        "id": "web",
+        "x": 362,
+        "top": 74,
+        "bottom": 686
+      },
+      {
+        "id": "idp",
+        "x": 620.8,
+        "top": 74,
+        "bottom": 686
+      },
+      {
+        "id": "db",
+        "x": 770.8,
+        "top": 74,
+        "bottom": 686
+      },
+      {
+        "id": "mq",
+        "x": 920.8,
+        "top": 74,
+        "bottom": 686
+      }
+    ],
+    "bars": [
+      {
+        "id": "seq-bar-1",
+        "actor": "web",
+        "x": 362,
+        "w": 8,
+        "top": 96,
+        "bottom": 616
+      }
+    ],
+    "frames": [
+      {
+        "id": "seq-frame-1",
+        "op": "alt",
+        "label": "credentials valid",
+        "x0": 76,
+        "x1": 784.8,
+        "top": 116,
+        "bottom": 474,
+        "dividers": [
+          {
+            "y": 434,
+            "label": "401"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "id": "seq-note-1",
+        "over": "mq",
+        "x": 865.9,
+        "y": 551,
+        "w": 109.8,
+        "h": 26,
+        "text": "async fan-out"
+      }
+    ],
+    "messages": [
+      {
+        "id": "e1",
+        "x1": 90,
+        "x2": 362,
+        "y": 96
+      },
+      {
+        "id": "e2",
+        "x1": 362,
+        "x2": 620.8,
+        "y": 148
+      },
+      {
+        "id": "e3",
+        "x1": 620.8,
+        "x2": 362,
+        "y": 200
+      },
+      {
+        "id": "e4",
+        "x1": 362,
+        "x2": 620.8,
+        "y": 252
+      },
+      {
+        "id": "e5",
+        "x1": 620.8,
+        "x2": 362,
+        "y": 304
+      },
+      {
+        "id": "e6",
+        "x1": 362,
+        "x2": 770.8,
+        "y": 356
+      },
+      {
+        "id": "e7",
+        "x1": 770.8,
+        "x2": 362,
+        "y": 408
+      },
+      {
+        "id": "e8",
+        "x1": 362,
+        "x2": 90,
+        "y": 460
+      },
+      {
+        "id": "e9",
+        "x1": 362,
+        "x2": 920.8,
+        "y": 512
+      },
+      {
+        "id": "e10",
+        "x1": 362,
+        "x2": 90,
+        "y": 616
+      }
+    ],
+    "width": 986.8,
+    "height": 716
+  },
+  "nodes": [
+    {
+      "id": "usr",
+      "kind": "actor",
+      "label": "User",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 132,
+        "h": 46
+      },
+      "position": {
+        "x": 24,
+        "y": 28
+      }
+    },
+    {
+      "id": "web",
+      "kind": "actor",
+      "label": "Web app",
+      "sub": "Next 16",
+      "color": "cyan",
+      "body": "card",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 132,
+        "h": 46
+      },
+      "position": {
+        "x": 296,
+        "y": 28
+      }
+    },
+    {
+      "id": "idp",
+      "kind": "actor",
+      "label": "Auth0",
+      "color": "amber",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 132,
+        "h": 46
+      },
+      "position": {
+        "x": 554.8,
+        "y": 28
+      }
+    },
+    {
+      "id": "db",
+      "kind": "actor",
+      "label": "users DB",
+      "color": "violet",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 132,
+        "h": 46
+      },
+      "position": {
+        "x": 704.8,
+        "y": 28
+      }
+    },
+    {
+      "id": "mq",
+      "kind": "actor",
+      "label": "audit.log",
+      "color": "slate",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 132,
+        "h": 46
+      },
+      "position": {
+        "x": 854.8,
+        "y": 28
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "usr",
+      "to": "web",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "POST /login",
+      "dash": "solid"
+    },
+    {
+      "id": "e2",
+      "from": "web",
+      "to": "idp",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "authorize + PKCE",
+      "dash": "solid"
+    },
+    {
+      "id": "e3",
+      "from": "idp",
+      "to": "web",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "authorization code",
+      "dash": "dashed"
+    },
+    {
+      "id": "e4",
+      "from": "web",
+      "to": "idp",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "token exchange",
+      "dash": "solid"
+    },
+    {
+      "id": "e5",
+      "from": "idp",
+      "to": "web",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "id_token + refresh",
+      "dash": "dashed"
+    },
+    {
+      "id": "e6",
+      "from": "web",
+      "to": "db",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "upsert user",
+      "dash": "solid"
+    },
+    {
+      "id": "e7",
+      "from": "db",
+      "to": "web",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "row",
+      "dash": "dashed"
+    },
+    {
+      "id": "e8",
+      "from": "web",
+      "to": "usr",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "401 + error page",
+      "dash": "dashed"
+    },
+    {
+      "id": "e9",
+      "from": "web",
+      "to": "mq",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "login.ok",
+      "dash": "solid"
+    },
+    {
+      "id": "e10",
+      "from": "web",
+      "to": "usr",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "302 + session cookie",
+      "dash": "dashed"
+    }
+  ]
+}

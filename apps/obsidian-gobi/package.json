@@ -1,9 +1,9 @@
 {
   "name": "@techgoblin/obsidian-gobi",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "commonjs",
-  "description": "The .gobi Obsidian door — renders ```gobi code blocks as diagrams through @techgoblin/gobi-core. Render only: no canvas, no editing, no sync-back.",
+  "description": "The .gobi Obsidian door \u2014 renders ```gobi code blocks as diagrams through @techgoblin/gobi-core. Render only: no canvas, no editing, no sync-back.",
   "license": "MIT",
   "author": "Harvey Nguyen <harvey.nguyen33@gmail.com> (https://github.com/harveynguyen33)",
   "scripts": {

@@ -19,11 +19,16 @@
 import {toBoardDoc} from './model/adapterCanvas';
 import {tableNaturalHeight} from './model/tableWidth';
 import {exportSvg, type ExportNode, type SvgMeasurer, type TextRect} from './model/export/exportSvg';
+import {sequenceScene} from './model/export/sequenceScene';
 import type {BoardDoc} from './model/boardDoc';
 import type {GobiDocument} from './gobiTypes';
 import type {GobiMeasureText} from './tableMeasure';
+import {NODE_TEXT_LADDER, ladderRowFont} from './nodeTextLadder';
 
 export type RenderGobiOptions = {
+   /** ROUND-AB item 3 — INTERACTIVE LAYER (opt-in): adds the hover <style>
+   *  block to the file (the .gobi stays ONE static document, no JS). */
+  interactive?: boolean;
   /** Theme NAME (rides the root svg's data-theme attribute). */
   theme: string;
   /** The injected measurer — required. Browser: domMeasurer().measureText;
@@ -66,7 +71,10 @@ function guardedMeasureText(measureText: GobiMeasureText): GobiMeasureText {
  * not read x/w from here (the scene derives the box from the node's own
  * width); these values serve the kinds the scene does not derive. */
 
-const rowFont = (family: string) => ({family, size: 14.5, weight: 650, spacing: 0});
+/* ROUND-AB item 1 — the old one-font-for-every-row stub (rowFont: 14.5/650
+ * for kicker, sub AND title) is gone: each synthetic row now reads its spec
+ * from NODE_TEXT_LADDER, the same ladder src/styles.css paints on the live
+ * canvas. Geometry below is unchanged on purpose. */
 /* GOBI-TEXT-FIT — a label-only body renders no kicker row, so the row-count
  * stamps must not count one either. */
 const rowParts = (data: Record<string, unknown>): number =>
@@ -76,10 +84,19 @@ const headlessText = (el: unknown, tokens: Record<string, string>): TextRect | n
   const node = el && typeof el === 'object' ? (el as {data?: Record<string, unknown>}) : null;
   const data = (node && node.data) || {};
   const rows = rowParts(data);
+  const L = NODE_TEXT_LADDER;
   return {
     x: 14, y: 12, w: 150, h: 61 + 34 * (rows - 1),
-    size: 14.5, weight: 650, fill: tokens['--fg'] || '#e8e8ea', anchor: 'start',
-    rows: {kicker: rowFont(tokens['--mono'] || 'monospace'), sub: rowFont(tokens['--mono'] || 'monospace')},
+    /* the TITLE row drives the wrap — size/weight/spacing/family/fill are
+       the ladder's title spec, consumed by the emitter's own wrap measurer. */
+    size: L.title.size, weight: L.title.weight, spacing: L.title.spacing,
+    fill: tokens[L.title.fill] || '#e8e8ea', anchor: 'start',
+    family: tokens[L.title.family === 'mono' ? '--mono' : '--sans'] || '',
+    rows: {
+      kicker: ladderRowFont(L.kicker, tokens),
+      sub: ladderRowFont(L.sub, tokens),
+      metric: ladderRowFont(L.metric, tokens),
+    },
   };
 };
 
@@ -93,9 +110,14 @@ const headlessText = (el: unknown, tokens: Record<string, string>): TextRect | n
 const stampMeasured = (n: {width?: number; height?: number; style?: {width?: number | string; height?: number | string}; data?: Record<string, unknown>}) => {
   const rows = rowParts(n.data || {});
   const cols = (n.data as {columns?: unknown} | undefined)?.columns;
+  /* P2 — the MATRIX reading first: its box counts the header + value rows
+     (tableNaturalHeight's matrix branch); an empty `columns` array must not
+     win, or a matrix paints a header-only sliver (measured: rect 35). */
+  const mx = (n.data as {matrix?: {header?: unknown[]; rows?: unknown[]}} | undefined)?.matrix;
   const w = n.width ?? (typeof n.style?.width === 'number' ? n.style.width : undefined) ?? 190;
   const h = n.height ?? (typeof n.style?.height === 'number' ? n.style.height : undefined)
-    ?? (Array.isArray(cols) ? tableNaturalHeight({columns: cols as never}) : (61 + 34 * (rows - 1)));
+    ?? (mx ? tableNaturalHeight({matrix: mx as never})
+      : Array.isArray(cols) ? tableNaturalHeight({columns: cols as never}) : (61 + 34 * (rows - 1)));
   return {width: w, height: h};
 };
 
@@ -118,16 +140,31 @@ export function renderGobiDocument(doc: GobiDocument, opts: RenderGobiOptions): 
     edgePath: () => null,
     measureText,
   };
-  const nodes = (board.nodes as unknown as ExportNode[]).map((n) => ({
+  /* P5 (t_cf974fc2) — a `kind sequence` document synthesises its OWN export
+   * input from the pass's resolved geometry (model/export/sequenceScene.ts):
+   * the actor headers stay the board's real nodes, the chrome rides the
+   * group channel (under the arrows), and each message becomes a straight
+   * edge between invisible anchors ON the lifelines. Still the ONE drawing
+   * path — exportSvg paints whatever it is handed. */
+  const seqInput = doc.sequence
+    ? sequenceScene(doc, board, doc.sequence)
+    : {nodes: board.nodes as unknown as ExportNode[], edges: board.edges as never};
+  const nodes = seqInput.nodes.map((n) => ({
     ...n,
     measured: stampMeasured(n as never),
   }));
   return exportSvg({
     nodes,
-    edges: board.edges as never,
+    edges: seqInput.edges as never,
     theme: opts.theme,
     tokens: opts.tokens,
     measurer,
     pad: opts.pad ?? 24,
+    /* ROUND-AB item 4 — EDGE IDENTITY: the headless renderer opts in, so
+       every article/board file names its endpoints on the path. */
+    edgeIdentity: true,
+    /* ROUND-AB item 3 — the interactive layer rides the same opt-in door
+       (renderGobiSvg sets it; the plain document door stays static). */
+    interactive: opts.interactive,
   });
 }

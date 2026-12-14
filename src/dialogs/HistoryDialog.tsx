@@ -262,10 +262,10 @@ export default function HistoryDialog({board, onClose, onRestored, returnFocusTo
                 </button>
                 <span className="hd-act">
                   {pinned ? (
-                    <button type="button" className="hd-icon-btn" title="Stop keeping" disabled={busy === 'restore'}
+                    <button type="button" className="hd-icon-btn" title="Stop keeping" aria-label="Stop keeping this version" disabled={busy === 'restore'}
                       onClick={() => void runOp(() => unpinHistoryLabel(board.id, r.stamp))}><PinOff size={13} /></button>
                   ) : (
-                    <button type="button" className="hd-icon-btn" title={atCap ? CAP_TITLE : 'Keep this version (never auto-dropped)'}
+                    <button type="button" className="hd-icon-btn" title={atCap ? CAP_TITLE : 'Keep this version (never auto-dropped)'} aria-label={atCap ? CAP_TITLE : 'Keep this version so it is never auto-dropped'}
                       disabled={atCap || busy === 'restore'}
                       onClick={() => void runOp(() => pinHistoryLabel(board.id, r.stamp, ''))}><Pin size={13} /></button>
                   )}

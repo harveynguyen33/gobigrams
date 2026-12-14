@@ -34,10 +34,13 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 export type ServerBoardDoc = {
   id: string; name: string; nodes: Node[]; edges: Edge[]; updatedAt: number;
   preset?: PresetId; legend?: boolean; style?: TableStyle; density?: Density;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER (t_dd4a49a6): the text-authored `direction` header. */
 };
 
 export const listBoardsServer = () => req<{id: string; name: string; updatedAt: number; nodeCount: number; edgeCount: number; preset?: PresetId}[]>('/api/boards');
-export const getBoardServer = (id: string) => req<ServerBoardDoc>(`/api/boards/${id}`);
+/* P3-7 (2026-12-11): optional init (the thumb hook passes {signal}) so an
+   in-flight doc fetch can be aborted when the popover closes. req forwards it. */
+export const getBoardServer = (id: string, init?: RequestInit) => req<ServerBoardDoc>(`/api/boards/${id}`, init);
 export const createBoardServer = (name: string) =>
   req<ServerBoardDoc>('/api/boards', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})});
 
@@ -51,6 +54,7 @@ export const saveBoardServer = (doc: {
   preset?: PresetId; /** @deprecated (PACKAGE-M fix) — ignored; boards no longer store a theme. */ theme?: string; legend?: boolean;
   /** BOARD-STYLE (2026-11-09) — carried verbatim; absent stays absent. */
   style?: TableStyle; density?: Density;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER (t_dd4a49a6): carried verbatim; absent stays absent. */
 }) => req<ServerBoardDoc>(`/api/boards/${doc.id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(doc)});
 
 export const deleteBoardServer = (id: string) => req<{ok: boolean}>(`/api/boards/${id}`, {method: 'DELETE'});

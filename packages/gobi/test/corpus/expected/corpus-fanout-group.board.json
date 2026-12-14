@@ -63,7 +63,7 @@
       "id": "w3",
       "type": "goblin",
       "position": {
-        "x": 872,
+        "x": 822,
         "y": 0
       },
       "width": 290,
@@ -220,7 +220,12 @@
       "data": {
         "shape": "bezier",
         "offset": "center",
-        "strokeKey": "slate"
+        "strokeKey": "slate",
+        "labelOffset": {
+          "x": 7.7000000000000455,
+          "y": 0
+        },
+        "labelPinned": true
       },
       "label": "done",
       "markerEnd": {
@@ -244,7 +249,12 @@
       "data": {
         "shape": "bezier",
         "offset": "center",
-        "strokeKey": "slate"
+        "strokeKey": "slate",
+        "labelOffset": {
+          "x": 7.7000000000000455,
+          "y": 0
+        },
+        "labelPinned": true
       },
       "label": "done",
       "markerEnd": {

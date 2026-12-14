@@ -6,7 +6,7 @@
  * receives text).
  *
  * WHAT IT PROVES (the card's acceptance 2, plus 1 and 3):
- *   S1  MCP handshake completes; tools/list names all four tools WITH input
+ *   S1  MCP handshake completes; tools/list names all five tools WITH input
  *       schemas; prompts/list carries write-gobi;
  *   S2  determinism: the same fixture rendered twice -> byte-identical SVG;
  *   S3  corpus parity: every good fixture's SVG sha256 === the committed
@@ -112,11 +112,28 @@ try {
   const tools = await request('tools/list', {});
   const named = tools.result?.tools ?? [];
   const names = named.map((t) => t.name);
-  for (const t of ['gobi_validate', 'gobi_render', 'gobi_png', 'gobi_describe']) {
+  for (const t of ['gobi_validate', 'gobi_render', 'gobi_png', 'gobi_describe', 'gobi_vocabulary']) {
     ok(`S1b tools/list names ${t} with an input schema`,
       names.includes(t) && !!(named.find((x) => x.name === t).inputSchema),
       `got: ${names.join(', ')}`);
   }
+  /* P4 (t_3e6854d0) — gobi_vocabulary is listed AND callable, and its response
+   * validates against the documented shape: kinds[{id, eyebrow, geometry, attrs}],
+   * edgeAttrs, boardKeys (ending with `kind`), one example. */
+  const voc = await request('tools/call', {name: 'gobi_vocabulary', arguments: {}});
+  const vtext = JSON.parse(voc.result?.content?.find((c) => c.type === 'text')?.text ?? '{}');
+  const vk = vtext.ok === true && vtext.vocabulary?.kinds;
+  ok('S1e gobi_vocabulary callable; kinds non-empty with the documented shape',
+    !!vk && vk.length > 0 && vk.every((k) =>
+      typeof k.id === 'string' && typeof k.eyebrow === 'string'
+      && k.geometry && k.geometry.w > 0 && k.geometry.h > 0 && Array.isArray(k.attrs)),
+    JSON.stringify(vtext).slice(0, 200));
+  ok('S1f gobi_vocabulary edgeAttrs/boardKeys/example present',
+    !!vk    && Array.isArray(vtext.vocabulary.edgeAttrs)
+    && vtext.vocabulary.edgeAttrs.some((e) => e.name === 'techn')
+    && Array.isArray(vtext.vocabulary.boardKeys)
+    && vtext.vocabulary.boardKeys[vtext.vocabulary.boardKeys.length - 1] === 'kind'
+    && typeof vtext.vocabulary.example === 'string' && vtext.vocabulary.example.length > 0);
   const prompts = await request('prompts/list', {});
   ok('S1c prompts/list carries write-gobi',
     (prompts.result?.prompts ?? []).some((p) => p.name === 'write-gobi'));

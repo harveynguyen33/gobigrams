@@ -4,6 +4,7 @@ import {Table2, ChevronDown, ChevronRight, Eye} from 'lucide-react';
 import {resolveColor, type ColorKey} from '../theme/colors';
 import {paintRotation, rotateTransform} from '../canvas/rotation';
 import TableRowList from './TableRowList';
+import MatrixGrid from './MatrixGrid';
 
 /* ---------------------------------------------------------------------------
    L3c — the ERD `table` node. The one genuinely new node type in the package
@@ -113,26 +114,36 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
         </button>
       </div>
 
-      <TableRowList
-        nodeId={id}
-        columns={d.columns ?? []}
-        shown={shown}
-        lock={d.__lock}
-        staleCols={staleCols}
-        hl={(d as {__hl?: string}).__hl}
-        seam={d.__onColumns}
-        onPickColumn={d.__onPickColumn}
-        onFk={d.__onFk}
-      />
+      {d.matrix ? (
+        /* P2 — the MATRIX reading: a read-only value grid with per-row
+           handles; the column editor below does not apply. */
+        !collapsed && <MatrixGrid nodeId={id} matrix={d.matrix} />
+      ) : (
+        <TableRowList
+          nodeId={id}
+          columns={d.columns ?? []}
+          shown={shown}
+          lock={d.__lock}
+          staleCols={staleCols}
+          hl={(d as {__hl?: string}).__hl}
+          seam={d.__onColumns}
+          onPickColumn={d.__onPickColumn}
+          onFk={d.__onFk}
+        />
+      )}
 
       {!collapsed && hidden > 0 && (
         <div className="tnode-more" onClick={() => d.__onToggle?.(id, true)}>
           <Eye size={11} /> {hidden} hidden by show-mode
         </div>
       )}
-      {collapsed && (d.columns?.length ?? 0) > 0 && (
-        <div className="tnode-more">{d.columns.length} column{d.columns.length === 1 ? '' : 's'}</div>
-      )}
+      {collapsed && (d.matrix
+        ? d.matrix.rows.length > 0 && (
+          <div className="tnode-more">{d.matrix.rows.length} row{d.matrix.rows.length === 1 ? '' : 's'}</div>
+        )
+        : (d.columns?.length ?? 0) > 0 && (
+          <div className="tnode-more">{d.columns.length} column{d.columns.length === 1 ? '' : 's'}</div>
+        ))}
     </div>
   );
 });

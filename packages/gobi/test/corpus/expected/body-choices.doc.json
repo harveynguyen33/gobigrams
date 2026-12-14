@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Body layout choices",
-  "direction": "TB",
   "nodes": [
     {
       "id": "bare",

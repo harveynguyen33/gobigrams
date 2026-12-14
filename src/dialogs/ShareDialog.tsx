@@ -10,6 +10,7 @@ import {useEffect, useRef, useState, type RefObject} from 'react';
 import {type Edge, type Node} from '@xyflow/react';
 import {Check, Copy, X} from 'lucide-react';
 import {trackExport} from '../app/analytics';
+import {useModalFocus} from '../ui/useModalFocus';
 
 /* GOBI-S1 — the share codec arrives by DYNAMIC import, same law as the .gobi
  * compiler (pinned by round-gobi-door A3/A4 + round-gobi-share S5a): no
@@ -104,38 +105,12 @@ export default function ShareDialog({open, onClose, returnFocusTo, nodes, edges,
   const embedRef = useRef<HTMLInputElement>(null);
   const copyTimer = useRef<number | null>(null);
   const embedTimer = useRef<number | null>(null);
-  const goRef = useRef<HTMLButtonElement>(null);
-  /* MODAL-DOORS — the document listener reads the ref, never its own deps, so
-   * it is bound once per open and cannot be churned mid-event by a re-render
-   * (the failure mode the old window-bubble listener had, measured at HEAD:
-   * a trusted Escape reached window and the dialog stayed open). */
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      closeRef.current();
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [open]);
-  /* the build button is this dialog's "first tab": focus lands there on open,
-   * exactly like the Export modal focuses its active tab. */
-  useEffect(() => {
-    if (open) window.setTimeout(() => goRef.current?.focus(), 30);
-  }, [open]);
-  /* MODAL-DOORS — this component stays mounted while closed, so the focus
-   * return fires on the open -> false EDGE (BoardDialog restores on unmount;
-   * that form cannot apply here). */
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current && !open) returnFocusTo?.current?.focus();
-    wasOpen.current = open;
-  }, [open, returnFocusTo]);
+  /* PACK-4A — the real-modal contract (trap + Escape + focus edges) is the
+   * ONE hook, not three hand-rolled effects: BoardDialog's behaviour,
+   * extracted. cardRef holds the dialog card; tabIndex={-1} below is the
+   * autofocus fallback's landing pad. */
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalFocus({open, cardRef, returnFocusTo, onEscape: onClose});
   /* the Copied revert timers must never fire after the dialog is gone. */
   useEffect(() => () => {
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -237,11 +212,11 @@ export default function ShareDialog({open, onClose, returnFocusTo, nodes, edges,
 
   return (
     <div className="sp-overlay em-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="em-modal shr-modal" role="dialog" aria-label="Share this board">
+      <div ref={cardRef} className="em-modal shr-modal" role="dialog" aria-modal="true" aria-labelledby="shr-title" tabIndex={-1}>
         <button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={14} /></button>
-        <div className="em-title">Share this board</div>
+        <div className="em-title" id="shr-title">Share this board</div>
         <div className="em-note">The whole board rides the link itself — no account, nothing stored on a server. Anyone who opens it sees a read-only copy.</div>
-        <button ref={goRef} className="em-go" onClick={() => void doShare()} disabled={!nodes.length}>
+        <button className="em-go" onClick={() => void doShare()} disabled={!nodes.length}>
           Build share link
         </button>
         {/* EMPTY-SHARE-REASON (2026-11-03) — a disabled primary button with no

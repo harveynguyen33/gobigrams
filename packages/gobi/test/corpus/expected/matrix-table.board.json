@@ -1,0 +1,120 @@
+{
+  "id": "corpus-matrix-table",
+  "name": "Tool comparison matrix",
+  "nodes": [
+    {
+      "id": "erds",
+      "type": "table",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "width": 250,
+      "style": {
+        "width": 250
+      },
+      "data": {
+        "name": "surveyed tools",
+        "columns": [
+          {
+            "id": "c1",
+            "name": "name",
+            "type": "varchar",
+            "pk": true
+          },
+          {
+            "id": "c2",
+            "name": "matrix_support",
+            "type": "bool"
+          }
+        ],
+        "colorKey": "cyan"
+      }
+    },
+    {
+      "id": "cmp",
+      "type": "table",
+      "position": {
+        "x": 0,
+        "y": 211
+      },
+      "width": 330,
+      "style": {
+        "width": 330
+      },
+      "data": {
+        "name": "tool comparison",
+        "columns": [],
+        "colorKey": "cyan",
+        "matrix": {
+          "header": [
+            "Option",
+            "mermaid",
+            "d2",
+            "gobigrams"
+          ],
+          "rows": [
+            {
+              "cells": [
+                "Runtime",
+                "browser",
+                "cli",
+                "browser"
+              ]
+            },
+            {
+              "cells": [
+                "Sequence diagrams",
+                "yes",
+                "no",
+                "planned"
+              ]
+            },
+            {
+              "cells": [
+                "Rendering"
+              ],
+              "band": true
+            },
+            {
+              "cells": [
+                "Board style",
+                "3x3",
+                "no",
+                "per-board"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "goblinEdge",
+      "source": "erds",
+      "target": "cmp",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "F7",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "right_rel_c1",
+      "targetHandle": "left_rel_c1"
+    }
+  ],
+  "updatedAt": 1234567890123,
+  "preset": "custom"
+}

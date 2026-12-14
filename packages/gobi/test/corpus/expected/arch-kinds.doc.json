@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Architecture kinds",
-  "direction": "TB",
   "nodes": [
     {
       "id": "broker",

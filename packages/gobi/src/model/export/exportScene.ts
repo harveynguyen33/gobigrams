@@ -48,7 +48,11 @@ import {EDGE_LABEL_FONT} from '../labelMetrics';
 import {alignAnchor} from '../textStyle';
 /* GOBI-CONNECT — the headless route (handle-aware), the ONE owner of the
  * anchor arithmetic + the generator call for a DOM-less export. */
-import {edgeRoute, selfLoopRoute, markerKindOf, type RoutedPath} from './edgeRoute';
+import {edgeRoute, selfLoopRoute, laneRoute, markerKindOf, sideOfHandle, flattenRoutePts, type RoutedPath, type RouteBox} from './edgeRoute';
+import {type Side4} from '../edgeBend';
+/* P1-ROUTING commit 3 (t_87028cdf) — the post-route obstacle pass. */
+import {obstacleDetour} from './obstacle';
+import {tableRelRowY, matrixRelRowY} from '../tableWidth';
 /* ROUND GOBI-TEXT3 — the DOM-less vertical placement (a leaf: no cycle). */
 import {vAlignRows, rowsExtent} from './textVAlign';
 
@@ -82,11 +86,17 @@ export type SceneNode = {
   frame?: string;             /* pre-serialized shape-frame markup, literal colours */
   icon?: SceneIcon | null;
   title?: string;             /* label/group title text */
+  /** P6 — a lane band's owner rail (data.lane from the compiler's pass). */
+  laneRail?: {eyebrow: string; label: string};
   sub?: string;
   rows: SceneTextRow[];       /* per-line text rows, baselineY baked */
   rawSvg?: string;            /* customshape: the user SVG string, verbatim */
   textRect?: TextRect | null; /* the measured block (tableMarkup consumes it) */
   data?: Record<string, unknown> | null;
+  /** P2 (R6 §d) — the MATRIX table's column tracks as proportions of the
+   *  box width (each = its measured width over the total). Measured HERE,
+   *  where the injected measurer lives; tableMarkup only paints. */
+  matrixTracks?: number[];
   /** ROUND ROTATE — paint rotation in degrees, normalised (-180, 180].
    *  Undefined = 0 = the emitter writes no transform (byte-identical export
    *  for unrotated boards). Includes the K5 post-it tilt exactly like the
@@ -109,6 +119,13 @@ export type SceneEdge = {
    *  exported file carries the same cardinality the canvas draws. */
   markerStartKind?: string;
   markerEndKind?: string;
+  /** ROUND-AB item 4 — EDGE IDENTITY: the endpoint node ids, carried so the
+   *  emitter can stamp `data-ar-edge="source target"` on the edge path (the
+   *  opt-in interactive layer keys its hover rules off it; downstream tools
+   *  can trace a path to its endpoints without recompiling the board).
+   *  OPTIONAL: direct Scene builders without endpoints stay valid. */
+  source?: string;
+  target?: string;
   label?: {
     x: number; y: number; row: SceneTextRow;
     /** ROUND GOBI-TEXT — the plate, resolved from the SAME three states the
@@ -266,6 +283,10 @@ export function buildNodeRows(
   widthOf: TextWidthFn, ascentOf: TextAscentFn,
 ): SceneTextRow[] {
   const d = (n.data ?? {}) as Record<string, unknown>;
+  /* ACTIVATION-LABEL (LEDGER-2 S1) — a 30px bar has no label band; without this
+     the DOM-less door wrapped the title into a 14px column. The sheet hides the
+     same elements (.node.shape-activation .lo-title/.lo-sub). */
+  if (String((n.data as Record<string, unknown> | null)?.shape ?? '') === 'activation') return [];
   const title = String(d.title ?? d.label ?? n.id);
   const rows: SceneTextRow[] = [];
   const titleTop = t.baselineTops?.title;
@@ -329,7 +350,10 @@ export function buildNodeRows(
       rows.push({
         x: kickX, baselineY: yKick0 + i * kickLine, content: ln,
         size: kickSize, weight: kickWeight,
-        fill: t.fill || ink.dim, spacing: kickSpacing,
+        /* ROUND-AB A2 — the kicker is a DIM row (styles.css .node-kicker
+           color: var(--dim)), never the title's fg: read the ladder row's
+           resolved fill first, then the ink's dim literal. */
+        fill: kickerFont?.fill || ink.dim, spacing: kickSpacing,
         family: kickerFont?.family,
       });
     });
@@ -533,12 +557,24 @@ export function buildSceneBody(input: ExportInput): Scene {
       const gtf = gt?.rows?.groupTitle;
       sn.title = title;
       sn.textRect = gt ?? null;
-      sn.rows = [{
-        x: 10, baselineY: 14, content: title,
-        size: gtf?.size ?? 10.5, weight: gtf?.weight ?? 550,
-        fill: gt?.fill || ink.dim, family: gtf?.family,
-        spacing: gtf && gtf.spacing ? gtf.spacing : 1,
-      }];
+      /* P6 (t_d96961b5) — a lane band paints its label INTO the owner rail
+       * (left strip, GOBI_LANE_RAIL wide) instead of the top banner: the
+       * eyebrow row ("LANE n") over the band's name, both rail-centred. */
+      const lane = (n.data as {lane?: number} | undefined)?.lane;
+      if (lane !== undefined) {
+        sn.laneRail = {eyebrow: `LANE ${lane}`, label: title};
+        sn.rows = [
+          {x: 50, baselineY: 42, content: sn.laneRail.eyebrow, size: 9, weight: 550, fill: ink.dim, spacing: 1, anchor: 'middle'},
+          {x: 50, baselineY: 60, content: title, size: gtf?.size ?? 11, weight: gtf?.weight ?? 650, fill: gt?.fill || ink.fg, spacing: gtf && gtf.spacing ? gtf.spacing : 1, anchor: 'middle'},
+        ];
+      } else {
+        sn.rows = [{
+          x: 10, baselineY: 14, content: title,
+          size: gtf?.size ?? 10.5, weight: gtf?.weight ?? 550,
+          fill: gt?.fill || ink.dim, family: gtf?.family,
+          spacing: gtf && gtf.spacing ? gtf.spacing : 1,
+        }];
+      }
       sceneGroups.push(sn);
       continue;
     }
@@ -609,6 +645,31 @@ export function buildSceneBody(input: ExportInput): Scene {
       const tt = measurer.text(n.el);
       sn.textRect = tt ?? null;
       sn.title = String(n.data?.name ?? n.data?.title ?? n.id);
+      /* P2 — a MATRIX table's tracks, measured by the ONE injected measurer
+       * (the metrics table — zero guessed strings), as proportions of the
+       * box so the painted grid fills the node width exactly. */
+      const mx = n.data?.matrix as {header?: unknown[]; rows?: {cells?: unknown[]; band?: boolean}[]} | undefined;
+      if (mx && Array.isArray(mx.header) && mx.header.length > 0) {
+        const size = tt?.rows?.tcol?.size ?? 10.5;
+        const weight = tt?.rows?.tcol?.weight ?? 450;
+        const family = tt?.rows?.tcol?.family;
+        const colCount = mx.header.length;
+        const measured = Array<number>(colCount).fill(0);
+        const bump = (i: number, cell: unknown) => {
+          if (i < 0 || i >= colCount) return;
+          const w = measurer.measureText?.(String(cell ?? ''), {size, weight, family});
+          /* QUANTIZE to the metrics table's own 0.01px grid BEFORE deriving
+             proportions — the DOM measurer (full precision) and the table
+             (0.01-rounded) must derive IDENTICAL geometry or the generator's
+             cross-surface byte check fails. */
+          const wq = Math.round((w ?? String(cell ?? '').length * 0.6 * size) * 100) / 100;
+          measured[i] = Math.max(measured[i], wq);
+        };
+        mx.header.forEach((c, i) => bump(i, c));
+        for (const r of mx.rows ?? []) (Array.isArray(r.cells) ? r.cells : []).forEach((c, i) => bump(i, c));
+        const total = measured.reduce((a, b) => a + b, 0) || 1;
+        sn.matrixTracks = measured.map((mW) => mW / total);
+      }
       sceneNodes.push(sn);
       continue;
     }
@@ -627,21 +688,100 @@ export function buildSceneBody(input: ExportInput): Scene {
   /* ---- edges */
   const sceneEdges: SceneEdge[] = [];
   let selfN = 0; /* ERD-CARDINALITY — self-edges alternate bow direction by board order (the canvas reads the same array). */
+  /* SELFLOOP-OCCUPANCY (t_43cb13eb) — the self-loop bow's seg-block list: the
+   * flattened routes of the edges routed BEFORE it (generated routes only — a
+   * measured clone path lives in the live edge's own SVG space and would
+   * poison the test). Grows by one per edge below. */
+  const routedPts: {x: number; y: number}[][] = [];
+  /* CONTAINMENT (t_79f1262a) — every GENERATED edge path's painted ink, in
+   * scene space. The canvas size used to come from node boxes + pad alone, so
+   * the SELFLOOP-OCCUPANCY bow pushed cycles-orphans' right rail 12 px outside
+   * the viewBox (the two horizontal runs cut by the frame) and the a->a loop
+   * above edges' first rank cut its top. Unioned into the bounds below. */
+  const edgeInk = {minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity};
+  /* P1 COMMIT 3 (t_87028cdf) — obstacle-pass inputs: every NON-GROUP node's
+   * absolute box. Group frames never block (an edge may legitimately ride
+   * inside its own container's frame, and the probe counts bodies only);
+   * the endpoints themselves are excluded per edge below. */
+  const bodyBoxes: {id: string; box: RouteBox}[] = nodes.filter((n) => !isGroup(n))
+    .map((n) => ({id: n.id, box: {...abs.get(n.id)!, ...nodeSize(n)} as RouteBox}));
   for (const e of edges) {
     const src = byId.get(e.source)!;
     const tgt = byId.get(e.target)!;
     const color = resolveVar(resolveColor(e.data), tokens);
     /* GOBI-CONNECT — the headless route rebuilds the canvas's own anchors from
      * the edge's handles + the nodes' absolute boxes; the stub stays LAST. */
-    const boxS = {...abs.get(src.id)!, ...nodeSize(src)};
-    const boxT = {...abs.get(tgt.id)!, ...nodeSize(tgt)};
-    const route: RoutedPath = (e.el ? measurer.edgePath(e.el) : null)
-      ?? (e.source === e.target ? selfLoopRoute(boxS, e.sourceHandle, e.targetHandle, selfN++) : null)
+    /* P1-ROUTING (t_87028cdf): hand the router the table's column rows so a
+     * rel handle anchors at its own column, not the side midpoint.
+     * P2-REPAIR (t_b4d49c8d, B1): a MATRIX node's `columns` is ALWAYS empty
+     * (adapterCanvas writes `columns: []` unconditionally) and tableRelRowY([])
+     * returns `[]` — truthy and not nullish, so the `??` fallback below never
+     * fired and every matrix edge anchored at the box centre. Guard on the
+     * array's LENGTH, not its nullishness. */
+    const relRowYFor = (n: typeof src) =>
+      (Array.isArray(n.data?.columns) && n.data.columns.length > 0
+        ? tableRelRowY(n.data.columns)
+        : undefined)
+        ?? matrixRelRowY((n.data as {matrix?: {header: string[]; rows: {cells: string[]}[]} | undefined}).matrix);
+    const boxS = {...abs.get(src.id)!, ...nodeSize(src), relRowY: relRowYFor(src)};
+    const boxT = {...abs.get(tgt.id)!, ...nodeSize(tgt), relRowY: relRowYFor(tgt)};
+    /* The measured clone path lives in the LIVE edge's own SVG space, not the
+     * scene's absolute boxes — the obstacle pass only ever sees OUR routers'
+     * output; self-loops keep their deliberate cardinality bow. */
+    const measured = e.el ? measurer.edgePath(e.el) : null;
+    /* SELF-LOOP BOW (t_0405002f) — the bow tries the gap ladder against the
+     * OTHER nodes' boxes (never obstacleDetour: the pass would rewrite the bow
+     * into rail geometry and destroy the cardinality labels' anchor bow). */
+    const obstacles = bodyBoxes.filter((b) => b.id !== src.id && b.id !== tgt.id).map((b) => b.box);
+    /* SELFLOOP-OCCUPANCY (t_43cb13eb) — the sides of this node already carrying
+     * another edge's handle (a busy port is not a free anchor), plus every
+     * prior edge's flattened route. Only consulted on a DOM-less self edge. */
+    const busySides = e.source === e.target && !measured
+      ? edges.filter((e2) => e2 !== e && (e2.source === e.source || e2.target === e.source))
+          .map((e2) => e2.source === e.source ? sideOfHandle(e2.sourceHandle) : sideOfHandle(e2.targetHandle))
+          .filter((x): x is Side4 => !!x)
+      : [];
+    let route: RoutedPath = measured
+      ?? (e.source === e.target ? selfLoopRoute(boxS, e.sourceHandle, e.targetHandle, selfN++, obstacles,
+        {busy: busySides, segs: routedPts}) : null)
+      /* P1 DUMMY RANKS — a lane edge rides its own per-gap cut points. */
+      ?? laneRoute(e, boxS, boxT)
       ?? edgeRoute(e, boxS, boxT)
       ?? stubEdgePath(e, src, tgt, abs);
+    /* P1 COMMIT 3 — the pass: a path entering a non-endpoint box detours
+     * through the nearest free gutter (fixed order above/below/left/right,
+     * ≤1 extra bend, full re-sample validation per rail). Clean paths come
+     * back BY IDENTITY, so a violation-free document renders byte-identical. */
+    if (!measured && e.source !== e.target && obstacles.length > 0) {
+      route = obstacleDetour(route, {boxes: obstacles});
+    }
+    /* SELFLOOP-OCCUPANCY — generated routes join the seg-block list AFTER the
+     * detour pass, so the next self-loop tests against the final geometry. */
     const me = (typeof e.markerEnd === 'object' && e.markerEnd !== null ? e.markerEnd : {}) as {width?: unknown; height?: unknown};
     const mw = typeof me.width === 'number' && isFinite(me.width) && me.width > 0 ? me.width : 14;
     const mh = typeof me.height === 'number' && isFinite(me.height) && me.height > 0 ? me.height : 14;
+    /* CONTAINMENT (t_79f1262a) — the SAME flattened polyline feeds the
+     * seg-block list and the ink union: one flatten, one truth. Generated
+     * routes are in scene space; a measured clone path lives in the live
+     * edge's own SVG space and must NOT join absolute bounds. */
+    if (!measured) {
+      const pts = flattenRoutePts(route.d);
+      routedPts.push(pts);
+      const reach = Math.max(mw, mh) / 20 * 5 + 0.9; /* AU-3 analytic marker cap + half max stroke */
+      for (const p of pts) {
+        edgeInk.minX = Math.min(edgeInk.minX, p.x); edgeInk.minY = Math.min(edgeInk.minY, p.y);
+        edgeInk.maxX = Math.max(edgeInk.maxX, p.x); edgeInk.maxY = Math.max(edgeInk.maxY, p.y);
+      }
+      /* the end marker reaches BACK from the endpoint along the end tangent,
+       * a start marker (ERD crow foot) back from the FIRST point; bound both
+       * conservatively with the max reach in every direction, exactly like
+       * bboxBounds does for the measured pass. */
+      for (const p of [pts[0], pts[pts.length - 1]]) {
+        if (!p) continue;
+        edgeInk.minX = Math.min(edgeInk.minX, p.x - reach); edgeInk.minY = Math.min(edgeInk.minY, p.y - reach);
+        edgeInk.maxX = Math.max(edgeInk.maxX, p.x + reach); edgeInk.maxY = Math.max(edgeInk.maxY, p.y + reach);
+      }
+    }
     /* DASHED-EXPORT (t_4a50be14) — the canvas stroke pattern travels ON the
      * edge (style.strokeDasharray, written by makeEdge's EDGE_DASH table and
      * by the gobi adapter); the scene carries it verbatim so the emitter
@@ -650,9 +790,18 @@ export function buildSceneBody(input: ExportInput): Scene {
     const dashArray = rawDash == null || rawDash === '' ? undefined : String(rawDash);
     const se: SceneEdge = {
       id: e.id, d: route.d, color, strokeWidth: 1.8, marker: {w: mw, h: mh},
+      /* ROUND-AB item 4 — the endpoints ride the scene edge (see SceneEdge). */
+      source: e.source, target: e.target,
       ...(dashArray ? {dashArray} : {}),
-      ...(markerKindOf(e.markerStart) ? {markerStartKind: markerKindOf(e.markerStart)} : {}),
-      ...(markerKindOf(e.markerEnd) ? {markerEndKind: markerKindOf(e.markerEnd)} : {}),
+      /* P5 — `data.markerEndKind: 'none'` flows through as the scene kind
+       * 'none': a divider line is a boundary, not a flow, and the emitter
+       * paints NO marker for that kind (every other edge keeps its arrow). */
+      ...((e.data as Record<string, unknown> | undefined)?.markerEndKind === 'none'
+        ? {markerEndKind: 'none'}
+        : {
+            ...(markerKindOf(e.markerStart) ? {markerStartKind: markerKindOf(e.markerStart)} : {}),
+            ...(markerKindOf(e.markerEnd) ? {markerEndKind: markerKindOf(e.markerEnd)} : {}),
+          }),
     };
     const label = e.label;
     if (typeof label === 'string' && label) {
@@ -734,6 +883,14 @@ export function buildSceneBody(input: ExportInput): Scene {
     bounds.maxX = Math.max(bounds.maxX, e.label.x);
     bounds.maxY = Math.max(bounds.maxY, e.label.y);
   }
+  /* CONTAINMENT (t_79f1262a) — union the edge ink LAST: pure growth over the
+   * node boxes + label anchors, so the viewBox always contains every loop
+   * rail plus its marker reach. An edge whose ink already sits inside the
+   * boxes leaves the bounds — and the rendered bytes — untouched. */
+  bounds.minX = Math.min(bounds.minX, edgeInk.minX);
+  bounds.minY = Math.min(bounds.minY, edgeInk.minY);
+  bounds.maxX = Math.max(bounds.maxX, edgeInk.maxX);
+  bounds.maxY = Math.max(bounds.maxY, edgeInk.maxY);
 
   return {
     theme: input.theme, bg: ink.bg, surface: ink.surface, dim: ink.dim, fg: ink.fg,

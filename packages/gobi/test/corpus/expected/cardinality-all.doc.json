@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Cardinality vocabulary",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",
@@ -152,7 +151,17 @@
       "labelOffset": {
         "x": 44.4,
         "y": 0
-      }
+      },
+      "lane": [
+        {
+          "x": -1,
+          "y": 185
+        },
+        {
+          "x": -1,
+          "y": 411
+        }
+      ]
     }
   ]
 }

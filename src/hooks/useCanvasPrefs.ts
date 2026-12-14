@@ -114,3 +114,12 @@ export function useCanvasPrefs() {
     defaultPath, rememberEdgePath,
   ] as const;
 }
+
+/* ROUND AH (t_6907d6ea) — the transparent-PNG/SVG export pref (A4). The
+ * export dialog's checkbox WRITES it; the canvas copy shortcut READS it.
+ * Module-level helpers (not hook state): the writer and the readers live in
+ * different components and must share ONE key. Same persisted-prefs store
+ * and lazy convention as pngScale above; default OFF = today's behaviour. */
+export const PNG_TRANSPARENT_KEY = 'png-transparent';
+export const loadTransparentPref = (): boolean => loadPref(PNG_TRANSPARENT_KEY, false);
+export const saveTransparentPref = (v: boolean): void => savePref(PNG_TRANSPARENT_KEY, v);

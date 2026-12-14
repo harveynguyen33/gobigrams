@@ -30,9 +30,8 @@ export type BoardDoc = {
   /** @deprecated (PACKAGE-M fix) — boards no longer store a theme; the preset suggests it and the
    *  user's global preference wins. Kept only so old files still parse. */
   theme?: ThemeName;
-  /** L2 — the on-canvas legend/key toggle this used to control was removed on
-   *  2026-09-17 (harvey: not wanted). The KEY IS PERSISTED DATA: nothing renders
-   *  it, but `saveBoard` writes the value back unchanged, so a board that carries
-   *  it round-trips instead of losing a key this type still declares. */
+  /** L2 — legend/key toggle removed 2026-09-17 (harvey: not wanted). The KEY IS
+   *  PERSISTED DATA: nothing renders it; `saveBoard` writes it back unchanged. */
   legend?: boolean;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER (t_dd4a49a6): the .gobi `direction` stmt; absent == the TB default (SPEC-gobi-language.md:87) — old boards round-trip byte-identically. */
 };

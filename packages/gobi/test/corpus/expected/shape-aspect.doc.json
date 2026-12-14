@@ -1,0 +1,351 @@
+{
+  "docVersion": 1,
+  "name": "shape aspect — release pipeline",
+  "direction": "LR",
+  "nodes": [
+    {
+      "id": "plan",
+      "kind": "terminator",
+      "label": "plan",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "code",
+      "kind": "process",
+      "label": "code",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 430,
+        "y": 0
+      }
+    },
+    {
+      "id": "lint",
+      "kind": "process",
+      "label": "lint",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 860,
+        "y": 0
+      }
+    },
+    {
+      "id": "unit",
+      "kind": "process",
+      "label": "unit tests",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 169
+      }
+    },
+    {
+      "id": "gate",
+      "kind": "decision",
+      "label": "ci green?",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 430,
+        "y": 169
+      }
+    },
+    {
+      "id": "build",
+      "kind": "process",
+      "label": "build image",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 860,
+        "y": 169
+      }
+    },
+    {
+      "id": "scan",
+      "kind": "process",
+      "label": "scan cves",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 338
+      }
+    },
+    {
+      "id": "sig",
+      "kind": "process",
+      "label": "sign",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 430,
+        "y": 338
+      }
+    },
+    {
+      "id": "stage",
+      "kind": "terminator",
+      "label": "stage",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 860,
+        "y": 338
+      }
+    },
+    {
+      "id": "prod",
+      "kind": "terminator",
+      "label": "prod",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 860,
+        "y": 507
+      }
+    },
+    {
+      "id": "smoke",
+      "kind": "process",
+      "label": "smoke",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 0,
+        "y": 664
+      }
+    },
+    {
+      "id": "approve",
+      "kind": "decision",
+      "label": "approved?",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 430,
+        "y": 664
+      }
+    },
+    {
+      "id": "reject",
+      "kind": "terminator",
+      "label": "reject",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 860,
+        "y": 676
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "plan",
+      "to": "code",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e2",
+      "from": "code",
+      "to": "lint",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e3",
+      "from": "lint",
+      "to": "unit",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid"
+    },
+    {
+      "id": "e4",
+      "from": "unit",
+      "to": "gate",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e5",
+      "from": "gate",
+      "to": "build",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "label": "yes",
+      "dash": "solid"
+    },
+    {
+      "id": "e6",
+      "from": "gate",
+      "to": "plan",
+      "fromHandle": "left",
+      "toHandle": "right",
+      "label": "no",
+      "dash": "solid"
+    },
+    {
+      "id": "e7",
+      "from": "build",
+      "to": "scan",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "dash": "solid"
+    },
+    {
+      "id": "e8",
+      "from": "scan",
+      "to": "sig",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e9",
+      "from": "sig",
+      "to": "stage",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e10",
+      "from": "stage",
+      "to": "smoke",
+      "fromHandle": "right",
+      "toHandle": "top",
+      "dash": "solid"
+    },
+    {
+      "id": "e11",
+      "from": "smoke",
+      "to": "approve",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e12",
+      "from": "approve",
+      "to": "prod",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "label": "yes",
+      "dash": "solid"
+    },
+    {
+      "id": "e13",
+      "from": "approve",
+      "to": "reject",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "label": "no",
+      "dash": "solid"
+    }
+  ]
+}

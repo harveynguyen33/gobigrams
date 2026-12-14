@@ -1,0 +1,15 @@
+board "Platform org"
+kind org
+root = actor "Head of Platform"
+p1 = service "Infrastructure"
+p2 = service "Developer tooling"
+s1 = service "Kubernetes"
+s2 = service "Networking"
+s3 = service "CI runners"
+s4 = service "Dev experience"
+root -> p1
+root -> p2
+p1 -> s1
+p1 -> s2
+p2 -> s3
+p2 -> s4

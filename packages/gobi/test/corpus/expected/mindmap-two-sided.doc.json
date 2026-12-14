@@ -1,0 +1,164 @@
+{
+  "docVersion": 1,
+  "name": "Gobigrams map",
+  "nodes": [
+    {
+      "id": "rend",
+      "kind": "group",
+      "label": "render",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 260,
+        "h": 260
+      },
+      "position": {
+        "x": -40,
+        "y": -68
+      }
+    },
+    {
+      "id": "lang",
+      "kind": "group",
+      "label": "language",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 260,
+        "h": 260
+      },
+      "position": {
+        "x": 574,
+        "y": -68
+      }
+    },
+    {
+      "id": "rad",
+      "kind": "note",
+      "label": "radial",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": 40,
+        "y": 68
+      },
+      "parent": "rend"
+    },
+    {
+      "id": "seq",
+      "kind": "note",
+      "label": "sequence",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": 40,
+        "y": 68
+      },
+      "parent": "lang"
+    },
+    {
+      "id": "core",
+      "kind": "actor",
+      "label": "Gobigrams",
+      "body": "label-only",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 290,
+        "h": 145
+      },
+      "position": {
+        "x": 252,
+        "y": 16
+      }
+    },
+    {
+      "id": "thm",
+      "kind": "note",
+      "label": "themes",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": 40,
+        "y": 156
+      },
+      "parent": "rend"
+    },
+    {
+      "id": "swl",
+      "kind": "note",
+      "label": "swimlane",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": 40,
+        "y": 156
+      },
+      "parent": "lang"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "core",
+      "to": "seq",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e2",
+      "from": "core",
+      "to": "swl",
+      "fromHandle": "right",
+      "toHandle": "left",
+      "dash": "solid"
+    },
+    {
+      "id": "e3",
+      "from": "core",
+      "to": "rad",
+      "fromHandle": "left",
+      "toHandle": "right",
+      "dash": "solid"
+    },
+    {
+      "id": "e4",
+      "from": "core",
+      "to": "thm",
+      "fromHandle": "left",
+      "toHandle": "right",
+      "dash": "solid"
+    }
+  ]
+}
