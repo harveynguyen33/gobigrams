@@ -1,8 +1,11 @@
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {type Edge, type Node} from '@xyflow/react';
+import {useModalFocus} from '../ui/useModalFocus';
 import {X} from 'lucide-react';
 import {EXPORT_TOKENS, tokensFor} from '../theme/theme';
 import {toMermaid, toMermaidSequence, fromMermaid} from '../gobi/mermaid';
+import {loadTransparentPref, saveTransparentPref} from '../hooks/useCanvasPrefs'; /* ROUND AH (t_6907d6ea) — the transparent-export pref */
+import {clipboardUsable, copyPngToClipboard} from '../board/boardClipboard'; /* ROUND AH (t_6907d6ea) A1 — the ONE clipboard brain */
 import {trackExport} from '../app/analytics';
 
 export type ExportScope = 'full' | 'selection';
@@ -37,8 +40,8 @@ type Props = {
   boardName?: string;
   selCount: number;
   /** Serialisers owned by App (they need the wrap ref + rf instance). */
-  buildSvg: (o: {nodes: Node[]; edges: Edge[]; theme: string; outline?: boolean}) => Promise<string>;
-  buildPng: (o: {nodes: Node[]; edges: Edge[]; theme: string}) => Promise<string>;
+  buildSvg: (o: {nodes: Node[]; edges: Edge[]; theme: string; outline?: boolean; transparent?: boolean}) => Promise<string>;
+  buildPng: (o: {nodes: Node[]; edges: Edge[]; theme: string; transparent?: boolean}) => Promise<string>;
   /** ROUND C — the print route: App owns window/printView (the modal is
    *  DOM-only). Receives the SAME svg string the .svg download gets. */
   printPdf: (o: {nodes: Node[]; edges: Edge[]; theme: string; outline?: boolean}) => Promise<void>;
@@ -55,22 +58,20 @@ type Props = {
 /** AR-2 — hoisted OUT of the ExportModal body: a component type declared inside
  *  the function body is a new identity every render, so React remounts the whole
  *  `.em-seg` subtree on every state change (measured 0/12 marker survival) and
- *  every CSS transition/hover/:active restarts. `selCount` and `tabRef` arrive
- *  as props; same JSX, same classes, same aria wiring as before. */
-function Seg<T extends string>({value, set, options, aria, selCount, tabRef}: {
+ *  every CSS transition/hover/:active restarts. `selCount` arrives as a prop;
+ *  same JSX, same classes, same aria wiring as before. */
+function Seg<T extends string>({value, set, options, aria, selCount}: {
   value: T;
   set: (v: T) => void;
   options: {id: T; label: string}[];
   aria: string;
   selCount: number;
-  tabRef: {current: HTMLButtonElement | null};
 }) {
   return (
     <div className="em-seg" role="radiogroup" aria-label={aria}>
       {options.map(o => (
         <button
           key={o.id}
-          ref={o.id === value ? tabRef : undefined}
           className={o.id === value ? 'on' : ''}
           onClick={() => set(o.id as T)}
           disabled={o.id === 'selection' && aria === 'Scope' && selCount === 0}
@@ -104,6 +105,10 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
    * it optimises for print). Present for SVG; the PDF print route renders
    * the SAME svg string, so it inherits whatever this is set to. */
   const [outline, setOutline] = useState<boolean>(false);
+  /* ROUND AH (t_6907d6ea) A4 — Transparent background (PNG + SVG), default
+     OFF. Persisted: the canvas copy shortcut reads the same pref. */
+  const [transparent, setTransparentState] = useState<boolean>(() => loadTransparentPref());
+  const setTransparent = (v: boolean) => { setTransparentState(v); saveTransparentPref(v); };
   const [preview, setPreview] = useState<{kind: 'img' | 'text'; data: string; sub?: string} | null>(null);
   /* AR-3 — ONE `busy` state used to serve two meanings ("a preview is
    * rebuilding" and "a download is in flight"), so the primary button's label
@@ -113,6 +118,10 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
    * neither flag. */
   const [previewBusy, setPreviewBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  /* ROUND AH (t_6907d6ea) A1 — the Copy-image outcome, shown in ONE
+     reserved-height status line (render-isolation: the footer never jumps).
+     A refused copy never closes the dialog and never loses the settings. */
+  const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
   const [importMsg, setImportMsg] = useState<string | null>(null);
   /* GOBI-2 — the `.gobi` door's own state. The error shape is declared HERE
@@ -130,7 +139,12 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
      and IMPORT-SESSION below resets them on the dialog's close edge. */
   const [gobiSent, setGobiSent] = useState(false);
   const gobiSentRef = useRef(false);
-  const tabRef = useRef<HTMLButtonElement>(null);
+  /* PACK-4A — the real-modal contract (trap + Escape + focus edges) is the
+   * ONE hook, not hand-rolled effects: BoardDialog's behaviour, extracted.
+   * cardRef holds the dialog card; tabIndex={-1} below is the autofocus
+   * fallback's landing pad. */
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalFocus({open, cardRef, returnFocusTo, onEscape: onClose});
 
   const scoped = useMemo(() => {
     if (scope === 'full') return {nodes, edges};
@@ -148,11 +162,11 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
       try {
         const effTheme = theme === 'live' ? liveTheme : theme;
         if (format === 'svg') {
-          const svg = await buildSvg({...scoped, theme: effTheme, outline});
+          const svg = await buildSvg({...scoped, theme: effTheme, outline, transparent});
           setPreview({kind: 'img', data: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, sub: `${count(scoped.nodes.length, 'node')} · ${count(scoped.edges.length, 'edge')}`});
         } else if (format === 'png') {
-          const url = await buildPng({...scoped, theme: effTheme});
-          setPreview({kind: 'img', data: url, sub: '2× PNG'});
+          const url = await buildPng({...scoped, theme: effTheme, transparent});
+          setPreview({kind: 'img', data: url, sub: transparent ? '2× PNG · transparent' : '2× PNG'});
         } else if (format === 'pdf') {
           /* the print view previews the same SVG it will print */
           const svg = await buildSvg({...scoped, theme: effTheme, outline});
@@ -174,38 +188,15 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
       setPreviewBusy(false);
     }, 250);
     return () => window.clearTimeout(t);
-  }, [open, scope, format, theme, nodes, edges, liveTheme, boardName, buildSvg, buildPng, scoped, outline]);
+  }, [open, scope, format, theme, nodes, edges, liveTheme, boardName, buildSvg, buildPng, scoped, outline, transparent]);
 
-  /* MODAL-DOORS (2026-11-03) — the focus lands on the active tab when the
-   * dialog opens; Escape closes on the DOCUMENT CAPTURE phase with
-   * stopPropagation (the BoardDialog/Settings contract). The old window-bubble
-   * listener was churned away mid-event by App's own Escape re-render
-   * (measured: a trusted Escape left the dialog open at HEAD); the capture
-   * form stops App's handler from ever seeing the key. The listener reads the
-   * ref, never its own deps, so it is bound once per open. */
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (open) window.setTimeout(() => tabRef.current?.focus(), 30);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      closeRef.current();
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [open]);
-  /* MODAL-DOORS — this component stays mounted while closed, so the focus
-   * return fires on the open -> false EDGE (BoardDialog restores on unmount;
-   * that form cannot apply here). */
+  /* MODAL-DOORS (2026-11-03) — this component stays mounted while closed, so
+   * the IMPORT-SESSION reset fires on the open -> false EDGE (BoardDialog
+   * restores on unmount; that form cannot apply here). The focus RETURN half
+   * of the old edge effect now lives in useModalFocus. */
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !open) {
-      returnFocusTo?.current?.focus();
       /* IMPORT-SESSION (t_0a89d013) — the close edge ENDS the import session.
        * This modal never unmounts while closed, so IMPORT-REENTRY's latch
        * stayed engaged after ONE import and the button was dead until a full
@@ -251,7 +242,7 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
       const base = (boardName?.replace(/[^\w.-]+/g, '_') || 'diagram');
       let blob: Blob; let name: string;
       if (format === 'svg') {
-        blob = new Blob([await buildSvg({...scoped, theme: effTheme, outline})], {type: 'image/svg+xml'});
+        blob = new Blob([await buildSvg({...scoped, theme: effTheme, outline, transparent})], {type: 'image/svg+xml'});
         name = `${base}.svg`;
       } else if (format === 'pdf') {
         /* Harvey-approved route (i): the print dialog, not a download.
@@ -261,7 +252,7 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
         trackExport('pdf'); onExported();   // ONBOARD-P6 funnel · ONBOARD-P7 checklist tick
         return;
       } else if (format === 'png') {
-        const url = await buildPng({...scoped, theme: effTheme});
+        const url = await buildPng({...scoped, theme: effTheme, transparent});
         const bin = atob(url.split(',')[1] ?? '');
         blob = new Blob([new Uint8Array([...bin].map(c => c.charCodeAt(0)))], {type: 'image/png'});
         name = `${base}.png`;
@@ -283,6 +274,23 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
     } finally {
       setExportBusy(false);
     }
+  };
+
+  /* ROUND AH (t_6907d6ea) A1 — Copy image: the SAME artifact the preview
+     shows (same scope, theme, scale, transparency; the same buildSvg/buildPng
+     path — never a second renderer). copyPngToClipboard constructs the
+     ClipboardItem SYNCHRONOUSLY inside the gesture; the outcome resolves,
+     never throws, and a refusal leaves the dialog exactly as it was. */
+  const doCopy = () => {
+    setCopyMsg(null);
+    const effTheme = theme === 'live' ? liveTheme : theme;
+    void copyPngToClipboard({buildDataUrl: () => buildPng({...scoped, theme: effTheme, transparent})})
+      .then(out => {
+        /* 'in' narrowing — the boolean-discriminant truthiness check does not
+         * narrow under this project's tsconfig (measured: TS2339 twice). */
+        if ('reason' in out) setCopyMsg(out.reason === 'denied' ? 'Clipboard refused — the browser did not allow it' : 'PNG copy failed');
+        else setCopyMsg('PNG copied');
+      });
   };
 
   const doImportMermaid = () => {
@@ -338,7 +346,7 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
 
   return (
     <div className="sp-overlay em-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="em-modal" role="dialog" aria-label="Export or import diagram">
+      <div ref={cardRef} className="em-modal" role="dialog" aria-modal="true" aria-label="Export" tabIndex={-1}>
         {/* MODAL-DOORS — the one visible exit, same .em-close as the Share
             dialog so the two doors read as one family. */}
         <button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={14} /></button>
@@ -410,13 +418,13 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
 
           {tab === 'export' && (<>
           <div className="em-label">Scope</div>
-          <Seg<ExportScope> value={scope} set={setScope} aria="Scope" selCount={selCount} tabRef={tabRef} options={[
+          <Seg<ExportScope> value={scope} set={setScope} aria="Scope" selCount={selCount} options={[
             {id: 'full', label: `Full board (${nodes.length})`},
             {id: 'selection', label: `Selected only (${selCount})`},
           ]} />
 
           <div className="em-label">Format</div>
-          <Seg<ExportFormat> value={format} set={setFormat} aria="Format" selCount={selCount} tabRef={tabRef} options={[
+          <Seg<ExportFormat> value={format} set={setFormat} aria="Format" selCount={selCount} options={[
             {id: 'svg', label: 'SVG'},
             {id: 'png', label: 'PNG'},
             {id: 'pdf', label: 'PDF'},
@@ -431,6 +439,16 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
           <div className="em-expl">
           {format === 'pdf' && <div className="em-note">PDF (opens the print dialog — choose Save as PDF). The browser embeds the fonts; text stays selectable.</div>}
           {format === 'png' && <div className="em-note">A raster cannot carry the node descriptions — the SVG export can, and screen readers read them.</div>}
+
+          {/* ROUND AH (t_6907d6ea) A4 — Transparent background, PNG + SVG
+              (a figure pasted into a doc must be see-through in both).
+              Default OFF; OFF is byte-identical to the old export. */}
+          {(format === 'svg' || format === 'png') && (
+            <label className="em-note" style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+              <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)} />
+              Transparent background (checkerboard = see-through areas)
+            </label>
+          )}
 
           {/* ROUND C — "Outline text": exact-typography mode for SVG (and the
               PDF print view, which renders the same string). OFF by default:
@@ -457,20 +475,29 @@ export default function ExportModal({open, onClose, returnFocusTo, nodes, edges,
           </div>
 
           <div className="em-label">Theme</div>
-          <Seg value={theme} set={setTheme} aria="Theme" selCount={selCount} tabRef={tabRef} options={THEME_CHOICES as {id: string; label: string}[]} />
+          <Seg value={theme} set={setTheme} aria="Theme" selCount={selCount} options={THEME_CHOICES as {id: string; label: string}[]} />
           <div className="em-note">Preview and file both use the chosen theme — what you see is what downloads.</div>
 
           {/* AR-3 — reads `exportBusy` only; a preview rebuild must not change
               this button's label or disabled state. */}
-          <button className="em-go" onClick={doExport} disabled={exportBusy || !preview || (format === 'png' && !scoped.nodes.length)}>
-            {exportBusy ? 'Rendering…' : `Export ${format.toUpperCase()}`}
-          </button>
+          {/* ROUND AH (t_6907d6ea) A1 — Copy image sits NEXT to Export and
+              copies the SAME artifact the preview shows. Where clipboardUsable()
+              is false (plain http, file://) NO control renders at all. */}
+          <div className="em-actions">
+            <button className="em-go" onClick={doExport} disabled={exportBusy || !preview || (format === 'png' && !scoped.nodes.length)}>
+              {exportBusy ? 'Rendering…' : `Export ${format.toUpperCase()}`}
+            </button>
+            {format === 'png' && clipboardUsable() && (
+              <button className="em-go secondary" onClick={doCopy} disabled={exportBusy || !preview || !scoped.nodes.length}>Copy image</button>
+            )}
+          </div>
+          <div className="em-status" role="status">{copyMsg ?? ''}</div>
           </>)}
         </div>
 
         <div className="em-right">
           <div className="em-label">Preview</div>
-          <div className="em-stage" data-theme={theme === 'live' ? liveTheme : theme}>
+          <div className={'em-stage' + ((format === 'svg' || format === 'png') && transparent ? ' em-alpha' : '')} data-theme={theme === 'live' ? liveTheme : theme}>
             {preview?.kind === 'img'
               ? <img className="em-img" src={preview.data} alt="export preview" />
               : <pre className="em-code">{preview?.data ?? '…'}</pre>}

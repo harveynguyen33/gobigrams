@@ -83,3 +83,23 @@ research/
 # tooling-directory token, and an ignore RULE is not a leak. Do not "tidy" it back.
 [.]hermes/environment.json
 .verify-build.tmp.mjs
+
+# Vendor bundles + gate scratch that build/render runs drop in the tree.
+# Ignored so the publisher's `git clean -qfd` (which wipes UNTRACKED files on the
+# snapshot branch) cannot delete 70 MB of regenerable build output mid-run.
+bundles/
+.gob/tmp/
+
+# >>> goblin-stack >>>
+# goblin-stack runtime state (gates write these; they are not fixture)
+.gob/last-gate-line
+.gob/.ds-report
+.gob/ratchet-last
+# the secret family (SC-02): each is one `git add` away from a live credential
+.env
+.env.*
+*.pem
+*.key
+# declared runtime_data (DS-01 hashes them around every gate run)
+.gob/state.json
+# <<< goblin-stack <<<

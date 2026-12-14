@@ -154,7 +154,9 @@ export const HANDLE_SIZE_COARSE_PX = 20;
 /** Transparent hit margin painted around a coarse handle with `::after`, so a
  *  20px dot still presents a 30x30 tap target — WCAG 2.2 SC 2.5.8 asks for
  *  24x24 minimum. Keep in sync with `.react-flow__handle::after` in
- *  `styles.css`. */
+ *  `styles.css`. This is the 100%-zoom value only: since A6 that rule is
+ *  zoom-aware through `--ds-zoom` (written by `ZoomPill.tsx`, which already
+ *  holds the store) and the ring grows as the viewport zooms out. */
 export const HANDLE_HIT_MARGIN_PX = 5;
 
 /**

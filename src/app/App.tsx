@@ -113,6 +113,7 @@ import type {BoardDoc, BoardMeta} from '../board/boards';
 import ContextMenu, {type CtxTarget, type CtxAction} from '../ui/ContextMenu';
 import {useGroupLock, lockedIdSet, visibleSelected} from '../hooks/useGroupLock';
 import {useGapDragGesture} from '../hooks/useGapDrag';
+import {usePaneTapDeselect} from '../hooks/usePaneTapDeselect';
 import {useLogicalGroup} from '../hooks/useLogicalGroup';
 import {useCanvasPrefs} from '../hooks/useCanvasPrefs';
 import {useClipboard} from '../hooks/useClipboard';
@@ -608,16 +609,14 @@ export default function App() {
     const p = getPreset(doc.preset);
     setPresetId(p.id);
     setShowMode(p.showMode ?? 'ALL_FIELDS');
-    // The on-canvas legend UI was removed (harvey, 2026-09-17) — there is no
-    // state to seed. The board doc's `legend` key is still PARSED and still
-    // written back unchanged on save (see `flushSave`), so a board that carries
-    // it round-trips. `preset.legend` remains as DATA in `presets.ts`.
+    // Legend UI was removed (harvey, 2026-09-17); `doc.legend` still round-trips
+    // through flushSave, and `preset.legend` stays as DATA in `presets.ts`.
     // Never `setMode`: a suggestion is cosmetic and must not outlive the load.
-    // PACKAGE-M fix — a board no longer carries a theme: only the PRESET
-    // suggests one. `doc.theme` used to be read first and shadowed this
-    // suggestion with a stale copy of the global preference. `suggestTheme`
-    // still refuses to override a stored user preference (hasStoredMode guard).
-    suggestTheme(p.theme.suggested);
+    // PACKAGE-M — only the PRESET suggests a theme; `doc.theme` used to shadow it
+    // with a stale copy of the global preference.
+    /* P3-25 — a suggestion-LESS preset must change NOTHING: suggestTheme(undefined)
+       used to CLEAR the live one, repainting a dark screen light on New board. */
+    if (p.theme.suggested) suggestTheme(p.theme.suggested);
   }, [suggestTheme]);
 
   const applyBoard = useCallback((doc0: BoardDoc) => {
@@ -728,7 +727,7 @@ export default function App() {
 
   /* UNISURF-S4 — the pane's commit lane: ONE undo entry per typing streak, a
    * stale report the canvas lock + banner read (`stale` extends review's gates). */
-  const [codeStale, onCodeCommitRaw, onCodeTypingEnd] = useCodeCommit(pushHistory, setNodes, setEdges, flushPending);
+  const [codeStale, onCodeCommitRaw, onCodeTypingEnd] = useCodeCommit(pushHistory, setNodes, setEdges, setCurBoard, flushPending);
   const canvasLock = readOnly || !!codeStale;
   /* UNISURF-S7/S9 — the ref the seam and useConnections' FK writer read. */
   lockRef.current = canvasLock;
@@ -964,7 +963,7 @@ export default function App() {
      onNodeDragStartAll and setEdgeColor stay in App too (the gesture snapshot
      + the theme-key writer that routes through updateEdge below). */
   const {onNodeDrag, onNodeDragStop, updateEdge, setEdgeColorLiteral,
-    onCommitLabel, onGrow, onBend, onLabelWrite} = useEdgeWriters({
+    onCommitLabel, onGrow, onFit, onBend, onLabelWrite} = useEdgeWriters({
     selEdgeId, setSelEdgeId, tickTask, pushHistory, setEdges, setNodes, flash,
     edgesRef, nodesRef, bendDragging, helperDrag, setGuides, alignGuides,
     absNodes});
@@ -1208,6 +1207,7 @@ export default function App() {
              and the node's needed height; this grows node.style.height, the
              exact write a manual resize performs. */
           __onGrow: onGrow,
+          __onFit: onFit,
           /* ROUND AK — AK-10's label drag, threaded per-edge for the reason
              above. `onLabelWrite` receives the FINISHED write: the renderer
              applies `labelWrite`, because only it holds the resolved path, the
@@ -1230,7 +1230,7 @@ export default function App() {
         },
       };
     }),
-    [edges, onCommitLabel, canvasLock, onBend, onLabelWrite, consumeEditAt, onGrow],
+    [edges, onCommitLabel, canvasLock, onBend, onLabelWrite, consumeEditAt, onGrow, onFit],
   );
 
   /** L3c: the symbolic keys whose crow's-foot glyphs this board needs. Keyed by
@@ -1418,6 +1418,23 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
   }, [onEdgesChange, noteRemove, writeBlocked]);
 
 
+  /* TOUCH-AUDIT A5 (2026-12-13) — a finger tap on the empty canvas did NOT
+     clear the selection while a MOUSE click on the same pixel did: on touch
+     `selectionOnDrag`/`panOnDrag` own the gesture, so React Flow never sees a
+     pane click, and a phone has no Escape — the inspector stayed pinned to a
+     node there was no way to unselect. ONE home for "clear on the seam": the
+     read-only toggle below already did exactly this by hand. `setNodes`/
+     `setEdges`, never the instance setters, so RF's render-augmented copies
+     never leak back into the document. */
+  const clearSelection = useCallback(() => {
+    setNodes(nss => nss.map(n => n.selected ? {...n, selected: false} : n));
+    setEdges(es => es.map(e2 => e2.selected ? {...e2, selected: false} : e2));
+    setSel(null); setSelEdgeId(null); setSelCount(0);
+  }, [setNodes, setEdges, setSel, setSelEdgeId, setSelCount]);
+  /* A finger on the pane never reaches `onPaneClick` (RF owns it as a pan):
+     this is the touch-only path to the same clear. */
+  usePaneTapDeselect(clearSelection);
+
   // Part B — ONE source of truth for the read-only review toggle. The toolbar
   // button and the Shift+2 shortcut both call this, so the two triggers can
   // never drift apart. The body is the button's original inline onClick,
@@ -1445,17 +1462,14 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
       setSearchPos(null);
       /* UNISURF-S10 — through the SEAM, not the instance setters: those diff
          the store's RENDER-augmented copies back into the node list
-         (className/`data.__*` leaked that way and stuck to the document). */
-      setNodes(nss => nss.map(n => n.selected ? {...n, selected: false} : n));
-      setEdges(es => es.map(e2 => e2.selected ? {...e2, selected: false} : e2));
-      setSel(null);
-      setSelEdgeId(null);
-      setSelCount(0);
+         (className/`data.__*` leaked that way and stuck to the document).
+         TOUCH-AUDIT A5: the clear itself now lives in `clearSelection`. */
+      clearSelection();
       flash('Read-only review mode');
     } else {
       flash('Editing enabled');
     }
-  }, [readOnly, setNodes, setEdges, flash, setCtx, setSearchPos, setSel, setSelEdgeId, setSelCount, shareActive, flushPending]);
+  }, [readOnly, clearSelection, flash, setCtx, setSearchPos, shareActive, flushPending]);
 
 
   /* ROUND BN-2 — the export cluster now lives in useExportActions.ts
@@ -1463,7 +1477,7 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
      the hook). The Mermaid import mints ids through readNextId/setNextId,
      which read/write the idFactory counter (setIdc — an absolute set, made
      safe by the nextId live-id skip, DUP-ID t_0be8c968). */
-  const [buildSvg, buildPng, boardPngForFeedback, printPdf, fileRef] = useExportActions(
+  const [buildSvg, buildPng, boardPngForFeedback, printPdf, fileRef, copyBoardPng] = useExportActions(
     wrap, rf, theme, nodes, edges, pngScale, pngPad, curBoard,
     pushHistory, setNodes, setEdges, bumpHist, flash, tickTask,
     () => idc, setIdc);
@@ -1971,7 +1985,7 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
     searchPos, help, boardsOpen, boardDlg, tgOpen, historyOpen, escapeGroup, canvasLock,
     groupSelection, ungroupSelection, toggleLockSelection, setPanelsVisible, togglePanel,
     readOnly, codeStale, toggleReadOnly, sel, selCount, nodesRef, setTitleEdit, toggleCode,
-    railPanel, hiddenRef, isPanelVisible, revealPanel, revealPanels, rotateSelection, rf, searchRef,
+    railPanel, hiddenRef, isPanelVisible, revealPanel, revealPanels, rotateSelection, rf, searchRef, copyBoardPng,
   });
 
   const panelToggle = (side: 'left' | 'right') => {
@@ -2461,6 +2475,9 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
                wrap subtraction landed the search palette up-left of the click. */
             setSearchPos(rf.screenToFlowPosition({x: e.clientX, y: e.clientY}));
           }}
+          /* TOUCH-AUDIT A5 — the tap that React Flow never reports as a pane
+             click on a coarse pointer (see `clearSelection`). */
+          onPaneClick={clearSelection}
           onSelectionChange={({nodes: s, edges: se}) => {
             /* BADGE-ON-SELECT (t_e1ad9237): under the canvas lock a selection
                still happens (review's desc door) but drives NO App chrome —
@@ -2624,7 +2641,7 @@ const addNodeByLabel = useMemo(() => makeAddNodeByLabel({LIBRARY, nextId, wrap, 
         </ReactFlow>
         {/* UNISURF-S3 — the code pane shell: rail by default, the mirror
             generated inside CodePane (lazy). S4: commit-on-input + stale. */}
-        <CodePane open={codeOpen} onToggle={toggleCode} name={curBoard?.name ?? 'board'} nodes={nodes} edges={edges}
+        <CodePane open={codeOpen} onToggle={toggleCode} name={curBoard?.name ?? 'board'} direction={curBoard?.direction} nodes={nodes} edges={edges}
           stale={codeStale} onCommit={onCodeCommit} onTypingEnd={onCodeTypingEnd} pending={pendKey} onCaret={k => { setHlKey(k); setPendKey(null); }} />
         {/* UNISURF-S4 — the canvas's own stale banner (spec §4.3). */}
         <StaleBanner stale={codeStale} />

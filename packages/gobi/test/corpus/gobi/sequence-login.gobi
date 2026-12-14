@@ -1,0 +1,23 @@
+board "Login sequence"
+kind sequence
+actor usr "User"
+actor web "Web app" sub:"Next 16" color:cyan
+actor idp "Auth0" color:amber
+actor db "users DB" color:violet
+actor mq "audit.log" color:slate
+usr -> web "POST /login"
+activate web
+alt "credentials valid"
+web -> idp "authorize + PKCE"
+idp ..> web "authorization code"
+web -> idp "token exchange"
+idp ..> web "id_token + refresh"
+web -> db "upsert user"
+db ..> web "row"
+else "401"
+web ..> usr "401 + error page"
+end
+web -> mq "login.ok"
+note over mq "async fan-out"
+web ..> usr "302 + session cookie"
+deactivate web

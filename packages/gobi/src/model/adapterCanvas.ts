@@ -58,7 +58,7 @@ export function toBoardDoc(doc: GobiDocument, opts: ToBoardDocOptions = {}): Boa
   /* TABLE-HANDLES — every table node's COLUMN LIST (already id-minted below),
      keyed by node id: the edge pass resolves a generic side against the columns
      the node actually renders. Filled in the table branch, so no second walk. */
-  const tableCols: Record<string, TableColumn[] | undefined> = {};
+  const tableCols: Record<string, ReadonlyArray<{id: string; pk?: boolean; ref?: string}> | undefined> = {};
   for (const d of doc.nodes) {
     /* table — its own node type (a column list is not a Shape). */
     if (d.kind === 'table') {
@@ -75,14 +75,35 @@ export function toBoardDoc(doc: GobiDocument, opts: ToBoardDocOptions = {}): Boa
          SVG export read one number. No options → the doc's stored size.
          TABLE-HEIGHT: NO height — a table's wrapper is as tall as its CARD, so the reservation stays in `size`. */
       const tw = opts.style !== undefined || opts.density !== undefined
-        ? tableNaturalWidth({columns}, opts.style, opts.density) : d.size.w;
+        ? (d.matrix
+          ? tableNaturalWidth({matrix: d.matrix}, opts.style, opts.density)
+          : tableNaturalWidth({columns}, opts.style, opts.density))
+        : d.size.w;
       nodes.push({
         id: d.id, type: 'table', position: {x: d.position.x, y: d.position.y},
         width: tw, style: {width: tw},
-        data: {name: d.label, columns, colorKey: (d.color as ColorKey) ?? 'cyan'},
+        data: {
+          name: d.label, columns, colorKey: (d.color as ColorKey) ?? 'cyan',
+          /* P2 — the matrix grid data; written INSTEAD of typed columns. */
+          ...(d.matrix ? {
+            matrix: {
+              header: [...d.matrix.header],
+              rows: d.matrix.rows.map((r) => ({
+                cells: [...r.cells],
+                ...(r.band ? {band: true as const} : {}),
+              })),
+            },
+          } : {}),
+        },
       });
       if (d.parent) (nodes[nodes.length - 1] as {parentId?: string}).parentId = d.parent;
-      tableCols[d.id] = columns;
+      /* TABLE-HANDLES / P2 — the handle list the edge pass resolves against.
+       * A matrix's rows ARE the anchor targets: one id per data row
+       * (c1..cN, the ERD ids), band rows included (a relationship may point
+       * at a section band). No ref/pk — tableRelEnd picks the first row. */
+      tableCols[d.id] = d.matrix
+        ? d.matrix.rows.map((_, i) => ({id: `c${i + 1}`}))
+        : columns;
       continue;
     }
 
@@ -114,6 +135,9 @@ export function toBoardDoc(doc: GobiDocument, opts: ToBoardDocOptions = {}): Boa
        for every non-table kind (align CENTER / vAlign middle are the
        language's own defaults, not the app's per-target ones). */
     if (d.textStyle) data.textStyle = {...d.textStyle};
+    /* P6 (t_d96961b5) — a lane band's order rides the board data so the
+       SVG door paints the owner rail; the canvas keeps its group banner. */
+    if (d.lane !== undefined) data.lane = d.lane;
 
     const node = {
       id: d.id, type: item.kind, position: {x: d.position.x, y: d.position.y},
@@ -165,6 +189,10 @@ export function toBoardDoc(doc: GobiDocument, opts: ToBoardDocOptions = {}): Boa
       patch.labelOffset = d.labelOffset;
       patch.labelPinned = true;
     }
+    /* P1 DUMMY RANKS (t_87028cdf): the compiler's per-gap lane points ride
+       on the edge data so the exporter routes the long edge through the
+       empty gaps the layout assigned it. */
+    if (d.lane) patch.lane = d.lane;
     return edge;
   });
 

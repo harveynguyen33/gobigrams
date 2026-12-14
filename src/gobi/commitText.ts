@@ -4,7 +4,7 @@
  * the text). The text is parsed by the ONE parser and folded back by the ONE
  * merge; this module owns no state and writes nothing — it returns either the
  * merged nodes/edges for App to commit, or the stale report for App to lock
- * the canvas with.
+ * the canvas with. GOBI-HEADER (t_dd4a49a6): a valid commit also carries the merged doc's header — App folds it into the board record.
  *
  * THE STALE REPORT (spec §4): every error (the pane's bar lists them all —
  * compileGobi already collects them in one pass, no second validator here),
@@ -35,7 +35,7 @@ export type StaleInfo = {
 };
 
 export type CodeCommit =
-  | {ok: true; nodes: Node[]; edges: Edge[]}
+  | {ok: true; nodes: Node[]; edges: Edge[]; name: string; direction: 'LR' | 'TB' | undefined /* undefined = the text never spoke a direction; the record key stays absent */}
   | {ok: false; stale: StaleInfo};
 
 export async function commitText(
@@ -70,5 +70,6 @@ export async function commitText(
         parseLayoutDir(loadPref(LAYOUT_DIR_KEY, DEFAULT_LAYOUT_DIR)),
         doc.nodes as unknown as Node[], current.nodes as unknown as Node[],
         doc.edges as unknown as Edge[]);
-  return {ok: true, nodes, edges: doc.edges as unknown as Edge[]};
+  return {ok: true, nodes, edges: doc.edges as unknown as Edge[], name: doc.name,
+    direction: doc.direction}; /* applyGobiDoc carries a SPOKEN direction; undefined when the text never spoke one, so the record key stays absent — the old `?? 'TB'` materialised the default and broke byte-identity (SWEEP-REPAIR t_880df324). */
 }

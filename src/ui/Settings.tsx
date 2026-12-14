@@ -76,6 +76,7 @@ const SHORTCUTS_KEYS: {what: string; keys: string[]}[] = [
   {what: 'Redo',                     keys: ['⌘/Ctrl', '⇧', 'Z']},
   {what: 'Delete selection',         keys: ['Del']},
   {what: 'Copy / paste / duplicate', keys: ['⌘/Ctrl', 'C', 'V', 'D']},
+  {what: 'Copy board as PNG',        keys: ['⌘/Ctrl', '⇧', 'C']},
   {what: 'Deselect',                 keys: ['Esc']},
   {what: 'Rotate selection',         keys: ['Alt', 'R']},
   {what: 'Group selection',          keys: ['⌘/Ctrl', 'G']},

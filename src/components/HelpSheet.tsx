@@ -90,6 +90,7 @@ export function HelpSheet({btnRef, popRef, open, onToggle, onSendFeedback, canRe
             <div className="help-row"><span>Redo</span><span className="help-keys"><kbd>⌘/Ctrl</kbd><kbd>⇧</kbd><kbd>Z</kbd></span></div>
             <div className="help-row"><span>Delete selection</span><span className="help-keys"><kbd>Del</kbd></span></div>
             <div className="help-row"><span>Copy / paste / duplicate</span><span className="help-keys"><kbd>⌘/Ctrl</kbd><kbd>C</kbd><kbd>V</kbd><kbd>D</kbd></span></div>
+            <div className="help-row"><span>Copy board as PNG</span><span className="help-keys"><kbd>⌘/Ctrl</kbd><kbd>⇧</kbd><kbd>C</kbd></span></div>
             <div className="help-row"><span>Rotate selection<span className="help-hint">Shift-drag the grip snaps 15°</span></span><span className="help-keys"><kbd>Alt</kbd><kbd>R</kbd></span></div>
             <div className="help-row"><span>Group selection</span><span className="help-keys"><kbd>⌘/Ctrl</kbd><kbd>G</kbd></span></div>
             <div className="help-row"><span>Ungroup</span><span className="help-keys"><kbd>⌘/Ctrl</kbd><kbd>⇧</kbd><kbd>G</kbd></span></div>

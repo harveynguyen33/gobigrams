@@ -61,6 +61,10 @@ export type NodeKind = {
   /** AQ15 — auto-grow: called once fonts/measure settle if the body clips;
       App grows the node's height (the same write a manual resize performs). */
   __onGrow?: (id: string, height: number, width?: number) => void;
+  /** P3-24 (2026-12-11) — two-way fit: the renderer lowers a height the
+   *  fitter itself wrote (autoFit membership decides; a human resize never
+   *  dispatches this). Transient like `__onGrow` — never persisted. */
+  __onFit?: (id: string, height: number) => void;
   /** DESC-1 (SPEC-NODE-DESCRIPTION, 2026-11-11) — the shape's PARAGRAPH, shown
    *  on demand (inspector authoring; the D2 badge/panel). OPTIONAL: absent =
    *  no description, a board from before the field renders byte-identically.
@@ -113,6 +117,12 @@ export type TableKind = {
   name: string;
   schema?: string;
   columns: TableColumn[];
+  /** P2 — the MATRIX reading (R6 §d): value rows instead of typed columns.
+   *  Written INSTEAD of column content — `columns` stays empty on a matrix
+   *  node. The grid renders one handle pair per data row (`c<i>` ids), so a
+   *  relationship anchor resolves through the same row-geometry function the
+   *  measurer uses (tableWidth.ts matrixRelRowY). */
+  matrix?: {header: string[]; rows: {cells: string[]; band?: true}[]};
   /** Symbolic accent key (L1) — resolved per theme. */
   colorKey?: ColorKey;
   /** Literal user-typed hex escape hatch. */

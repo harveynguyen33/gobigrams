@@ -7,6 +7,7 @@
    mints -> mintColId() (the counter lives in ./idFactory since this move). */
 import type {Node, ReactFlowInstance} from '@xyflow/react';
 import {mintColId} from './idFactory';
+import type {Shape} from '../nodes/shapes';
 import {LIBRARY, type DiagramPreset} from '../presets';
 import {type TipId} from '../ui/tips';
 
@@ -19,7 +20,7 @@ export type AddNodeCtx = {
   tickTask: (t: string) => void;
   setNodes: (u: Node[] | ((ns: Node[]) => Node[])) => void;
   fireTip: (id: TipId) => void;
-  asShape: (s: any) => string;
+  asShape: (s: unknown) => Shape;
   preset: DiagramPreset;
 };
 

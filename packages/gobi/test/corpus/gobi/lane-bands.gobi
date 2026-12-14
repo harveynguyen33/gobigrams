@@ -1,0 +1,12 @@
+board "Release swimlane"
+cust = group "Customer" lane:1 color:cyan
+ops = group "Operations" lane:2 color:amber
+req = service "Request"
+pay = service "Payment"
+tx = service "Ledger write"
+ok = service "Confirm"
+cust { req pay }
+ops { tx ok }
+req -> pay
+pay -> tx
+tx -> ok

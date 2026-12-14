@@ -54,7 +54,7 @@
         "h": 145
       },
       "position": {
-        "x": 872,
+        "x": 822,
         "y": 0
       }
     },
@@ -131,7 +131,11 @@
       "fromHandle": "right",
       "toHandle": "left",
       "label": "done",
-      "dash": "solid"
+      "dash": "solid",
+      "labelOffset": {
+        "x": 7.7000000000000455,
+        "y": 0
+      }
     },
     {
       "id": "e4",
@@ -140,7 +144,11 @@
       "fromHandle": "right",
       "toHandle": "left",
       "label": "done",
-      "dash": "solid"
+      "dash": "solid",
+      "labelOffset": {
+        "x": 7.7000000000000455,
+        "y": 0
+      }
     },
     {
       "id": "e5",

@@ -5,11 +5,14 @@
  * same shape as the ModalMounts extraction. Every comment travelled with its
  * code so the history stays where the code is.  (feature-map home: src/components/BoardsPopover.tsx) */
 import type * as React from 'react';
+import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {LayoutTemplate, Pencil, Plus, Copy, Trash2, Save, History} from 'lucide-react';
 import type {BoardDoc, BoardMeta} from '../board/boards';
 import {getPreset} from '../presets';
 import {fmtDate} from '../ui/relTime';
+import {thumbGeometry} from '../ui/historyThumb';
+import {useBoardThumbs} from '../hooks/useBoardThumbs';
 
 type Props = {
   open: boolean;
@@ -37,10 +40,27 @@ type Props = {
  *  computed by `boardsPopClamp` (left = button right + 6, top = button top,
  *  max-width = viewport − anchor − 8). */
 export default function BoardsPopover(p: Props) {
+  /* PACK-4B (2026-12-10) — list search, gated to >8 boards (below that the
+     300px scroller fits and a field is noise). The component stays MOUNTED
+     while closed (the null return unmounts the portal, not us), so the query
+     is reset on close explicitly: a stale filter must not survive into the
+     next open. Filters the board name AND the preset label, case-insensitive. */
+  const [q, setQ] = useState('');
+  useEffect(() => { if (!p.open) setQ(''); }, [p.open]);
+  const needle = q.trim().toLowerCase();
+  const shown = needle
+    ? p.boardList.filter(b =>
+        b.name.toLowerCase().includes(needle) ||
+        getPreset(b.preset).label.toLowerCase().includes(needle))
+    : p.boardList;
   /* TABLE-STYLE-RELOCATE (t_2f3039c6) — the "Board style…" row and its inline
      panel were RETIRED to Settings → Canvas → "Table style": the row restyled
      only table nodes, so both the name and the home were wrong, and the writer
      (setBoardStyle) is unchanged. This popover keeps board lifecycle rows. */
+  /* P3-7 (2026-12-11) — the rows' layout maps. The fetch lives in the hook
+     (this file stays mount glue); it runs on OPEN, so it is called before the
+     early return like every other hook. */
+  const thumbs = useBoardThumbs(p.open, p.boardList);
   if (!p.open || !p.pos) return null;
   return createPortal(
     <div
@@ -60,11 +80,31 @@ export default function BoardsPopover(p: Props) {
           {p.storageEstimate}
         </div>
       )}
+      {/* PACK-4B (2026-12-10) — the field sits between the storage readout
+          and the list. Plain input (no type="search": UA clear button — see
+          the .lib-search-input comment), no autofocus: no keystroke is
+          stolen from the rows, and row focus behaviour is untouched. */}
+      {p.boardList.length > 8 && (
+        <input
+          className="boards-search lib-search-input"
+          placeholder="find a board…"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+        />
+      )}
       {/* ITEM B — the LIST owns the scroll (`overflow-y: auto`,
           `max-height: 300px`); the actions block below is PINNED and always
           visible (Save now reachable at any list length). */}
       <div className="boards-list">
-        {p.boardList.map(b => (
+        {shown.map(b => {
+          /* P3-7 (2026-12-11) — a layout MAP of the board, not a render: the
+             ONE mapper (thumbGeometry) turns nodes into rects and edges into
+             straight lines, painted with the .hd-thumb grammar. A board that
+             is still loading, whose fetch failed, or with zero nodes has NO
+             svg — the slot is absent, the layout is identical, and the row
+             never waits on its thumb to be clickable. */
+          const g = thumbs[b.id] ? thumbGeometry(thumbs[b.id]!) : null;
+          return (
           <button
             key={b.id}
             type="button"
@@ -76,15 +116,38 @@ export default function BoardsPopover(p: Props) {
                 and the preset badge sits OUTSIDE it (it used to live INSIDE
                 the ellipsising span and clipped to "Ar…" on any narrow
                 popup). `title` on the row carries the full name through
-                truncation. */}
-            <span className="boards-item-name">{b.name}</span>
-            <span className="boards-item-preset">{getPreset(b.preset).label}</span>
-            <span className="boards-item-meta">
-              {b.nodeCount}n · {b.edgeCount}e · {fmtDate(b.updatedAt)}
+                truncation.
+                P3-7 — 79×44 is not decoration: the text column MEASURES 45px
+                inside this row (7+7 padding, three lines), so 44 is the
+                largest integer height that leaves the row at its no-thumb
+                59px. A 47px map grew every row by 2px (measured). The viewBox
+                stays 168×94 and aspect is preserved by xMidYMid meet. */}
+            {g && (
+              <svg className="boards-thumb" width={79} height={44} viewBox="0 0 168 94" aria-hidden="true">
+                {g.rects.map((r, i) => (
+                  <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} />
+                ))}
+                {g.lines.map((l, i) => (
+                  <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
+                ))}
+              </svg>
+            )}
+            <span className="boards-item-text">
+              <span className="boards-item-name">{b.name}</span>
+              <span className="boards-item-preset">{getPreset(b.preset).label}</span>
+              <span className="boards-item-meta">
+                {b.nodeCount}n · {b.edgeCount}e · {fmtDate(b.updatedAt)}
+              </span>
             </span>
           </button>
-        ))}
-        {!p.boardList.length && <div className="boards-empty">No boards yet</div>}
+          );
+        })}
+        {/* PACK-4B — two distinguishable empty states: "No boards yet" for a
+            genuinely empty list, "No boards match" for a query that filtered
+            everything out. */}
+        {!shown.length && (
+          <div className="boards-empty">{p.boardList.length ? 'No boards match' : 'No boards yet'}</div>
+        )}
       </div>
       <div className="boards-actions">
         {/* ITEM 6b — every row closes the menu and opens the designed

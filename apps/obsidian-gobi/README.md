@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com">
+  <a href="https://gobigrams.techgoblin.dev">
     <img src="https://raw.githubusercontent.com/harveynguyen33/gobigrams/main/public/brand/npm-card.png" alt="Gobigrams" width="260">
   </a>
 </p>
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gobigrams.tech-goblin.com"><b>Website</b></a> ·
+  <a href="https://gobigrams.techgoblin.dev"><b>Website</b></a> ·
   <a href="#when-you-want-this">Use cases</a> ·
   <a href="#install">Install</a> ·
   <a href="#what-it-does">What it does</a> ·
@@ -85,7 +85,7 @@ every build.
 
 - No canvas editing inside Obsidian (dragging, connecting, resizing).
 - No sync-back from a diagram to the `.gobi` text.
-- No file export from the plugin — use the [Gobigrams app](https://gobigrams.tech-goblin.com) or the CLI.
+- No file export from the plugin — use the [Gobigrams app](https://gobigrams.techgoblin.dev) or the CLI.
 - No settings: the theme follows the vault.
 
 ## Install

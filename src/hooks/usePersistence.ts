@@ -141,9 +141,9 @@ export function usePersistence(
          gaining a value it never chose. */
       style: board.style,
       density: board.density,
-      // The `legend` key is PERSISTED data (`BoardDoc.legend`) even though the
-      // on-canvas renderer is gone: it is written back from the loaded doc so a
-      // board that carries the key still round-trips instead of losing it.
+      direction: board.direction, /* GOBI-HEADER (t_dd4a49a6): board data now — a pasted `direction LR` survives the round trip; absent stays absent. */
+      // The `legend` key is PERSISTED data (`BoardDoc.legend`): nothing renders
+      // it, but the loaded doc's value is written back so carriers round-trip.
       legend: board.legend,
     });
     let saved: Awaited<ReturnType<typeof boards.saveBoard>> | undefined;
@@ -165,13 +165,13 @@ export function usePersistence(
       }
       if (seq !== saveSeq.current) return; // a newer save superseded this one
       // I6: do NOT setCurBoard here from the autosave path — writing updatedAt
-      // back into state re-created flushSave and re-ran the autosave effect,
-      // causing a ~30-PUTs-in-25s loop. Keep the local copy in sync via the
-      // ref instead (no re-render, no effect re-run).
+      // back into state re-created flushSave and re-ran the autosave effect
+      // (a ~30-PUTs-in-25s loop). Keep the local copy in sync via the ref.
       curBoardRef.current = {...board, name: saved.name, updatedAt: saved.updatedAt};
       setSaveState('saved');
+      /* GOBI-HEADER: the list row carries the name — a code-authored rename reaches the board LIST on the same save. */
       setBoardList(l => l.map(b => b.id === saved.id
-        ? {...b, updatedAt: saved.updatedAt, nodeCount: saved.nodes.length, edgeCount: saved.edges.length}
+        ? {...b, name: saved.name, updatedAt: saved.updatedAt, nodeCount: saved.nodes.length, edgeCount: saved.edges.length}
         : b));
       window.setTimeout(() => setSaveState(s => (s === 'saved' ? 'idle' : s)), 2000);
     } catch (err) {
@@ -229,6 +229,32 @@ export function usePersistence(
        schedule the same 800 ms debounce the node edits use, or the inspector
        would change a value that never reaches disk. */
     curBoard?.style, curBoard?.density]);
+
+  /* DATA-SAFETY (2026-12-13) — nothing asked the browser to warn before a
+     navigation that would throw work away, and a grep of src/ for
+     `beforeunload` found NOTHING. Three ordinary states lose an edit: inside the
+     800 ms debounce, with autosave OFF (dirty), and after a save that FAILED
+     (the pixels are only in memory). Measured before the guard existed:
+     `checks/round-data-safety.mjs` A1/A3 both read `defaultPrevented=false`, and
+     reloading in those states really did drop the node. The listener reads REFS
+     so it binds once and costs nothing per keystroke; `saved` is NOT pending
+     (that is the one state where the work is on disk), so a clean board asks
+     for nothing — pinned by A2. */
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
+  const saveStateRef = useRef(saveState); saveStateRef.current = saveState;
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      const pending = dirtyRef.current
+        || saveTimer.current !== undefined
+        || saveStateRef.current === 'error'
+        || saveStateRef.current === 'saving';
+      if (!pending) return;
+      e.preventDefault();
+      e.returnValue = ''; /* the string is ignored by every current browser; the flag is what counts */
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   // First load: open the last board, or the newest, or seed one from the
   // current in-memory starter diagram. Guarded against StrictMode's

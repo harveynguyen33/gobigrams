@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Flowchart kinds",
-  "direction": "TB",
   "nodes": [
     {
       "id": "start",

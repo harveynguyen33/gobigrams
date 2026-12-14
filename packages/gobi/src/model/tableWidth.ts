@@ -61,13 +61,25 @@ export const TABLE_CHROME: Record<TableStyle, {
 };
 
 /** The minimum the width reads: anything with columns (GobiDocNode, FlowNode
- *  data, a TableKind). Structural so no caller has to cast. */
+ *  data, a TableKind). Structural so no caller has to cast. A MATRIX table
+ *  (P2, R6 §d) carries `matrix` INSTEAD of `columns` — the cell inputs accept
+ *  both the document's plain strings and the AST's {text} cells. */
+export type MatrixCellInput = string | {text?: string};
+export type MatrixRowInput = {cells?: ReadonlyArray<MatrixCellInput>; band?: boolean};
+export type MatrixInput = {
+  header?: ReadonlyArray<MatrixCellInput>;
+  rows?: ReadonlyArray<MatrixRowInput>;
+};
 export type TableWidthInput = {
   columns?: ReadonlyArray<{
     name?: string; type?: string;
     pk?: boolean; fk?: boolean; unique?: boolean; notNull?: boolean;
   }> | null;
+  matrix?: MatrixInput | null;
 };
+
+/** The one cell-text reader for both matrix shapes. */
+const matrixCellText = (c: MatrixCellInput): string => (typeof c === 'string' ? c : String(c?.text ?? ''));
 
 /** The mono glyph advance, in px — the WIDEST the `--mono` stack can paint.
  *  JetBrains Mono is 0.600em, but Chromium HINTS it to whole px at these sizes
@@ -94,8 +106,9 @@ const markWidth = (mark: string, chip: number, ch: (typeof TABLE_CHROME)[TableSt
 };
 
 /** One table's box: the total width plus the three track widths the card's CSS
- * needs so every row's name/type columns start on one x. */
-export type TableBox = {width: number; flags: number; name: number; type: number};
+ *  needs so every row's name/type columns start on one x. A MATRIX table adds
+ *  `tracks` — one width per column, the numbers the grid publishes. */
+export type TableBox = {width: number; flags: number; name: number; type: number; tracks?: number[]};
 
 /** TABLE-SCALE (t_cdd8e4f6) — `scale` is the table's OWN multiplier (1 = the
  *  board's density as-is, no ceiling). It multiplies the row's FONT SIZES, its
@@ -120,6 +133,27 @@ export function tableMetrics(
    * 1.5x the padding instead of 1.5x plus an unscaled 6px. At s = 1 this is
    * `max(rowInset, padX)` — the number the width has always used. */
   const side = ch.rowInset + Math.max(0, m.padX * s - ch.rowInset);
+
+  /* P2 (R6 §d) — the MATRIX reading, measured by the SAME function so a
+   * matrix and an ERD table stand at the same weight. Every cell is the
+   * label's mono at the label size; column 1 is the row label, the rest are
+   * values; a column's track is the max over header+body (deterministic, no
+   * greedy fit). No flags track, no type track, no door — a matrix has no
+   * constraint gutter and no FK picker. */
+  if (table.matrix && Array.isArray(table.matrix.header)) {
+    const cols = table.matrix.header.length;
+    const cellSize = m.name * s;
+    const tracks = Array<number>(cols).fill(0);
+    const bump = (i: number, cell: MatrixCellInput) => {
+      if (i < 0 || i >= cols) return;
+      tracks[i] = Math.max(tracks[i], Math.max(2, matrixCellText(cell).length) * mono(cellSize));
+    };
+    table.matrix.header.forEach((c, i) => bump(i, c));
+    for (const r of table.matrix.rows ?? []) (r.cells ?? []).forEach((c, i) => bump(i, c));
+    const ceiled = tracks.map((t) => Math.ceil(t));
+    const raw = 2 + 2 * side + ceiled.reduce((a, b) => a + b, 0) + Math.max(0, cols - 1) * colGap;
+    return {width: Math.max(200, Math.ceil(raw)), flags: 0, name: ceiled[0] ?? 0, type: 0, tracks: ceiled};
+  }
 
   /* FLAG-SLOTS (t_d13987ba) — FOUR FIXED SLOTS, one per constraint TYPE the
    * table uses (PK · FK · UQ · NN; NN exists for any non-pk column — it is the
@@ -189,6 +223,36 @@ export const tableNaturalHeight = (
   const m = TABLE_METRICS[resolveDensity(density)];
   const s = resolveTableScale(scale);
   const head = TABLE_HEAD_RULE + Math.max(TABLE_HEAD_MIN, m.name * s * NAME_LINE_RATIO);
-  const rows = (table.columns ?? []).length;
+  /* P2 — a matrix's body rows + its header row (the header COUNTS — the same
+   * weight rule as the width model above). A band row is one row like any. */
+  const rows = table.matrix
+    ? (table.matrix.rows?.length ?? 0) + 1
+    : (table.columns ?? []).length;
   return Math.ceil(2 + head + rows * m.row * s);
 };
+
+/* P1-ROUTING (t_87028cdf) — the column row's anchor y, from the box top. The
+ * same head/row model as tableNaturalHeight so the two cannot drift; the
+ * canvas paints the column handle exactly here (the row list).
+ * P2 — `preRows` counts the rows painted ABOVE the data rows; a matrix's
+ * header row is preRows=1. ONE geometry function for the measurer, the
+ * canvas grid and the anchor resolver (the cross-phase invariant). */
+export const tableRowCentreY = (i: number, density?: unknown, scale?: unknown, preRows = 0): number => {
+  const m = TABLE_METRICS[resolveDensity(density)];
+  const s = resolveTableScale(scale);
+  const head = TABLE_HEAD_RULE + Math.max(TABLE_HEAD_MIN, m.name * s * NAME_LINE_RATIO);
+  return 1 + head + (preRows + i + 0.5) * m.row * s;
+};
+
+/** The row offsets the exporter hands the router (`RouteBox.relRowY`). Empty
+ *  for anything without columns. */
+export const tableRelRowY = (columns: unknown): number[] | undefined =>
+  Array.isArray(columns) ? columns.map((_, i) => tableRowCentreY(i)) : undefined;
+
+/** P2 — the same offsets for a MATRIX table's data rows (header above them).
+ *  The exporter's RouteBox carries this when the node's data has `matrix`;
+ *  the canvas grid paints the handles at the same numbers. */
+export const matrixRelRowY = (matrix: MatrixInput | null | undefined, density?: unknown, scale?: unknown): number[] | undefined =>
+  matrix && Array.isArray(matrix.rows)
+    ? matrix.rows.map((_, i) => tableRowCentreY(i, density, scale, 1))
+    : undefined;

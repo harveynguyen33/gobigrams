@@ -13,6 +13,9 @@ import {
 import {COLOR_VAR, type ColorKey} from '../theme/colors';
 /* ERD-CARDINALITY — the ONE self-loop route, shared with the exporter. */
 import {selfLoopRoute} from '../export/edgeRoute';
+/* SELFLOOP-PARITY (t_3f163496) — the scene-level occupancy ctx (ONE pass over
+   the store, identity-cached) that mirrors the exporter's 6-arg thread. */
+import {selfLoopCtxFor} from '../canvas/sceneLoopCtx';
 import {
   // ROUND T — the midpoint drag. A STORED waypoint routes through our own path
   // for the edge's own kind (they all read both coordinates); no waypoint routes
@@ -218,7 +221,16 @@ const GoblinEdge = memo((props: EdgeProps) => {
     }
     return i % 2;
   });
-  const selfLoop = selfBox ? selfLoopRoute(selfBox, sourceHandleId, targetHandleId, loopVariant) : null;
+  /* SELFLOOP-PARITY (t_3f163496) — the exporter threads busySides + routedPts
+     into the 6-arg call (t_43cb13eb); the canvas hands selfLoopRoute the SAME
+     context via ONE scene-level pass (selfLoopCtxFor, identity-cached per
+     edges/nodes arrays) instead of per-edge route recomputation, so the live
+     bow equals the exporter bow byte-for-byte (L5, round-edge-render-residue). */
+  const loopCtx = useStore((s) => (source === target ? selfLoopCtxFor(s.edges, s.nodes, id) : null));
+  const selfLoop = selfBox && loopCtx
+    ? selfLoopRoute(selfBox, sourceHandleId, targetHandleId, loopVariant, loopCtx.obstacles,
+        {busy: loopCtx.busy, segs: loopCtx.segs})
+    : null;
   let path = '';
   let labelX = (sourceX + targetX) / 2;
   let labelY = (sourceY + targetY) / 2;

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {pruneBoardRetention, pruneBoardHistory, dropBoardHistory, newestHistoryStamp} from './scripts/boardRetention.mjs';
+import {distInputsFingerprint, STAMP_FILE} from './checks/lib/distFresh.mjs';
 /* HISTORY-V1 — the sampling predicate and the retention numbers live in ONE
    dependency-free home under src/board (importable by this file, the .mjs
    harnesses, and later the browser-side local adapter without any node:
@@ -154,6 +155,11 @@ function validateDoc(doc: any): string | null {
      stored and read back as the default rather than refusing the write. */
   if (doc.style !== undefined && typeof doc.style !== 'string') return 'style must be a string';
   if (doc.density !== undefined && typeof doc.density !== 'string') return 'density must be a string';
+  /* GOBI-HEADER (t_dd4a49a6) — only the two language tokens are legal as the
+     board's direction header (the client twin in localStore.ts verdicts the
+     same body the same way — AT-5 mutual acceptance). */
+  if (doc.direction !== undefined && doc.direction !== 'LR' && doc.direction !== 'TB')
+    return 'direction must be LR or TB';
   for (const n of doc.nodes) {
     if (!n || typeof n.id !== 'string' || !n.position ||
         typeof n.position.x !== 'number' || typeof n.position.y !== 'number')
@@ -513,6 +519,12 @@ function boardsApi(): Plugin {
                 : typeof prev?.style === 'string' ? {style: prev.style} : null),
               ...(typeof doc.density === 'string' ? {density: doc.density}
                 : typeof prev?.density === 'string' ? {density: prev.density} : null),
+              /* GOBI-HEADER (t_dd4a49a6) — the text-authored `direction`
+                 header rides the same path as style/density: written when the
+                 body carries it, kept from the previous generation on a
+                 re-save that omits it, absent on old boards forever. */
+              ...(doc.direction === 'LR' || doc.direction === 'TB' ? {direction: doc.direction}
+                : prev?.direction === 'LR' || prev?.direction === 'TB' ? {direction: prev.direction} : null),
             };
             // AS-6 — ONE `.bak` generation before the new document lands, the
             // exact treatment the library document already gets above: the
@@ -649,8 +661,30 @@ function swCacheStamp(): Plugin {
   };
 }
 
+/* t_089d810b — the freshness contract's WRITER half. Every harness that reads
+ * dist/ (the byte ratchet, pwa, umami, the live embed suites) previously had
+ * no way to tell a fresh bundle from a leftover one, and e6b-ratchet-ceiling
+ * passed 194/194 on a dist that was already 109 B over its ceiling. At build
+ * time we stamp the outDir with a content hash of the build-relevant SOURCE
+ * inputs, computed by checks/lib/distFresh.mjs — the SAME function the
+ * readers call, so writer and readers can never drift. The stamp lands in
+ * the CONFIGURED outDir (configResolved), so a scratch-outDir build stamps
+ * its scratch dir and never touches the working dist/. */
+function distStamp(): Plugin {
+  let outDir = '';
+  return {
+    name: 'gobigrams-dist-freshness-stamp',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      fs.writeFileSync(path.join(outDir, STAMP_FILE), distInputsFingerprint(path.resolve(__dirname)));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), boardsApi(), swCacheStamp()],
+  plugins: [react(), boardsApi(), swCacheStamp(), distStamp()],
   server: {host: '0.0.0.0', port: 5200, strictPort: true},
   /* ROUND GOBI-S2 — a SECOND html entry: /embed (the iframe-embedding
      renderer). The two entries' module graphs share chunks, so the main

@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Edge vocabulary",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",

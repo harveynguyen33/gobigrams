@@ -20,11 +20,15 @@
  * adapter, so the same text always compiles to a byte-identical doc. */
 
 import type {FlowNode, FlowEdge} from './model/flowTypes';
-import {layoutDiagram} from './model/layout';
+import {layoutDiagram, type LayoutLanePoint} from './model/layout';
 import {GROUP_TITLE_H} from './model/layoutConstants';
 import {parseGobi} from './gobiParser';
 import {getBezierPath, Position} from './paths';
 import {gobiMemberOrder, packGroup, routeEdgeHandles, detourEdgeHandles, placeEdgeLabels, handlePoint} from './gobiLayout';
+import {layoutSequenceDoc} from './gobiSequence';
+import {layoutOrgDoc} from './gobiTree';
+import {layoutMindmapDoc} from './gobiMindmap';
+import {layoutLaneDoc} from './gobiLanes';
 import {gobiBodyOf, gobiTextStyle} from './gobiText';
 import {validateGobi} from './gobiValidator';
 import {GOBI_KIND_GEOMETRY} from './registry';
@@ -34,17 +38,19 @@ import {
   type GobiAst,
   type GobiDocColumn,
   type GobiDocEdge,
+  type GobiDocMatrix,
   type GobiDocNode,
   type GobiDocument,
   type GobiEdgeStmt,
   type GobiError,
+  type GobiDocSequence,
   type GobiNodeStmt,
 } from './gobiTypes';
 
 /* ------------------------------------------------------------- the result */
 
 export type GobiCompileResult =
-  | {ok: true; doc: GobiDocument}
+  | {ok: true; doc: GobiDocument; notes?: string[]}
   | {ok: false; errors: GobiError[]};
 
 /* LAYOUT-FOLLOWS-WIDTH — the SURFACE's table look as a LAYOUT input. A `.gobi`
@@ -72,6 +78,144 @@ export function compileGobi(text: string, opts?: GobiCompileOptions): GobiCompil
   const {nodes, order, specs} = buildWork(ast, opts);
   const {edgeShells, edgeSpecs} = buildEdgeWork(ast);
 
+  /* 7. EMIT — the projection, shared by BOTH layout passes (the layered one
+   * below and the sequence pass above): nodes in canvas READING order (y,
+   * then x) of their absolute positions — deterministic, and it matches the
+   * spec §3.2 golden, which prints broker(0,0) → orders(260,0) →
+   * consumer(520,0) even though the group is declared FIRST. ROUND
+   * GOBI-LAYOUT-2: member positions are ALREADY parent-relative (the 5b
+   * stamp writes the React Flow model), so the absolute sort key resolves
+   * the parent chain and the old subtract-the-parent conversion pass is
+   * GONE — it existed only to undo the stamp's absolute write, the same
+   * write that double-counted the group origin in 5c/5d. `sequence`, when
+   * given, rides the doc as the pass's resolved geometry (an optional key:
+   * absent == every other kind, byte-identical serialisation). */
+  const emitDoc = (sequence?: GobiDocSequence): GobiDocument => {
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const absPos = new Map<string, {x: number; y: number}>();
+  const absOfId = (id: string): {x: number; y: number} => {
+    if (absPos.has(id)) return absPos.get(id)!;
+    const n = nodeById.get(id)!;
+    const par = n.parentId ? absOfId(n.parentId) : {x: 0, y: 0};
+    const p = {x: par.x + n.position.x, y: par.y + n.position.y};
+    absPos.set(id, p);
+    return p;
+  };
+  for (const n of nodes) absOfId(n.id);
+  nodes.sort((a, b) => {
+    const pa = absPos.get(a.id)!, pb = absPos.get(b.id)!;
+    return pa.y - pb.y || pa.x - pb.x;
+  });
+  const docNodes: GobiDocNode[] = nodes.map((s) => {
+    const spec = specs.get(s.id)!;
+    return {
+      id: s.id,
+      kind: spec.kind,
+      label: spec.label,
+      ...(spec.sub !== undefined ? {sub: spec.sub} : {}),
+      ...(spec.kicker !== undefined ? {kicker: spec.kicker} : {}),
+      ...(spec.icon !== undefined ? {icon: spec.icon} : {}),
+      ...(spec.color !== undefined ? {color: spec.color} : {}),
+      ...(spec.body !== undefined ? {body: spec.body} : {}),
+      ...(spec.textStyle !== undefined ? {textStyle: spec.textStyle} : {}),
+      ...(spec.columns !== undefined ? {columns: spec.columns} : {}),
+      ...(spec.matrix !== undefined ? {matrix: spec.matrix} : {}),
+      ...(spec.lane !== undefined ? {lane: spec.lane} : {}),
+      size: {w: s.width as number, h: s.height as number},
+      position: {x: s.position.x, y: s.position.y},
+      ...(s.parentId ? {parent: s.parentId} : {}),
+    };
+  });
+  const docEdges: GobiDocEdge[] = edgeShells.map((sh, i) => {
+    const spec = edgeSpecs[i];
+    const pinned = (sh.data as {labelOffset?: {x: number; y: number}} | undefined)?.labelOffset;
+    const lane = (sh.data as {lane?: {x: number; y: number}[]} | undefined)?.lane;
+    return {
+      id: spec.id,
+      from: spec.from,
+      to: spec.to,
+      fromHandle: sh.sourceHandle as string,
+      toHandle: sh.targetHandle as string,
+      ...(spec.label !== undefined ? {label: spec.label} : {}),
+      ...(spec.techn !== undefined ? {techn: spec.techn} : {}),
+      ...(spec.card !== undefined ? {card: spec.card} : {}),
+      dash: spec.dash,
+      ...(spec.flow !== undefined ? {flow: spec.flow} : {}),
+      ...(spec.flowIcon !== undefined ? {flowIcon: spec.flowIcon} : {}),
+      ...(spec.flowCount !== undefined ? {flowCount: spec.flowCount} : {}),
+      ...(pinned !== undefined ? {labelOffset: pinned} : {}),
+      ...(lane !== undefined ? {lane} : {}),
+    };
+  });
+  return {
+      docVersion: 1,
+      name: ast.board?.name ?? 'Untitled',
+      ...(ast.directionSpoken ? {direction: ast.direction} : {}), /* absent == the unspoken TB default; the seed never materialises */
+      ...(ast.theme ? {theme: ast.theme} : {}),
+      ...(sequence ? {sequence} : {}),
+      nodes: docNodes,
+      edges: docEdges,
+  };
+  };
+  const withNotes = (doc: GobiDocument, base: string[], extra: string[]): GobiCompileResult =>
+    ({ok: true, doc, ...(base.length || extra.length ? {notes: [...base, ...extra]} : {})}) as GobiCompileResult;
+
+  /* P6 — notes from a `kind org` fallback that fell through to the layered
+   * pass below (declared before the kind branches that fill it). */
+  let orgFallNotes: string[] = [];
+
+  /* P5 (t_cf974fc2) — `kind sequence` runs the ARITHMETIC pass. No Sugiyama,
+   * no routing, no label pass: the shells' positions/sizes were written by
+   * layoutSequenceDoc, the handles keep their TB seed (the render door
+   * synthesises the real arrows from doc.sequence), and the geometry rides
+   * the doc as `sequence`. Every OTHER kind is untouched below. */
+  if (ast.kind === 'sequence') {
+    const seqNotes: string[] = [];
+    const seq = layoutSequenceDoc(ast, {nodes, specs, edgeShells}, seqNotes);
+    if (seq.errors.length) return {ok: false, errors: seq.errors};
+    return withNotes(emitDoc(seq.sequence), [], seqNotes);
+  }
+
+  /* P6 (t_d96961b5) — `kind org` runs the TIDY pass (gobiTree.ts). The pass
+   * either qualifies the graph (single-root tree, no cycles) and writes the
+   * shells itself — positions, bottom/top handles, one rail lane point per
+   * edge — or emits a note and leaves every shell untouched so the layered
+   * pass below lays the board out exactly as if `kind` had not been
+   * written. Every OTHER kind is untouched below. */
+  if (ast.kind === 'org') {
+    const orgNotes: string[] = [];
+    const org = layoutOrgDoc(ast, {nodes, edgeShells}, orgNotes);
+    if (org.errors.length) return {ok: false, errors: org.errors};
+    if (org.applied) return withNotes(emitDoc(), [], orgNotes);
+    /* not a tree: fall THROUGH to the layered pass, note attached. */
+    orgFallNotes = orgNotes;
+  }
+
+  /* P6 (t_d96961b5) — `kind mindmap` runs the TWO-SIDED tidy pass
+   * (gobiMindmap.ts): group-aware units fan left/right of the root, group
+   * boxes wrap their members, qualification failures fall back exactly
+   * like the org pass (note + untouched layered geometry). */
+  if (ast.kind === 'mindmap') {
+    const mapNotes: string[] = [];
+    const map = layoutMindmapDoc(ast, {nodes, edgeShells}, mapNotes);
+    if (map.errors.length) return {ok: false, errors: map.errors};
+    if (map.applied) return withNotes(emitDoc(), [], mapNotes);
+    orgFallNotes = mapNotes;
+  }
+
+  /* P6 (t_d96961b5) — `lane:` on a group: ordered bands + owner rail
+   * (gobiLanes.ts). Absent on every group → null and the layered pass runs
+   * byte-identically; present → structural misuse is already refused by the
+   * validator, so the pass only lays the bands out. */
+  {
+    const laneNotes: string[] = [];
+    const lanesRes = layoutLaneDoc(ast, {nodes, specs, edgeShells}, laneNotes);
+    if (lanesRes) {
+      if (lanesRes.errors.length) return {ok: false, errors: lanesRes.errors};
+      if (lanesRes.applied) return withNotes(emitDoc(), [], laneNotes);
+    }
+  }
+
   /* placeholder positions: authored order packed at (i·600, 0) so layout's
      island logic has deterministic pre-offsets (§3.1 step 4). ROUND
      GOBI-FANOUT: the stamp is UNCONDITIONAL now — buildNodes seeds every node
@@ -94,17 +238,17 @@ export function compileGobi(text: string, opts?: GobiCompileOptions): GobiCompil
   const lifted = edgeShells
     .filter((e) => topOf(e.source) !== topOf(e.target))
     .map((e) => ({...e, source: topOf(e.source), target: topOf(e.target)}) as FlowEdge);
-  const placed = layoutDiagram(participants, lifted, {direction: ast.direction, spacing: {x: 70, y: 24}});
-  for (const [id, p] of placed) {
-    const n = nodes.find((t) => t.id === id);
-    if (n) n.position = {x: p.x, y: p.y};
-  }
-
-  /* 5b. GROUPS — bottom-up PACK for size (members ordered so internally
-     connected ones sit adjacent, packed on the CROSS axis: a column in LR, a
-     row in TB, so every member's layer-axis face is reachable from outside
-     the box), then top-down STAMP: members are written inside wherever the
-     layer engine puts the group. */
+  /* 5a. PRE-PACK (P1 COMMIT 4 — the containment snap, EVAL F3): the pack runs
+     BEFORE the layer engine, not after. Measured root cause of the D-groups
+     straddle (s3 45% inside vpc, 32% inside pub, 2730 px² onto the member
+     alb): the GOBI-FANOUT comment below claimed "each group is sized by its
+     packed members BEFORE the engine runs", but the code packed AFTER
+     layoutDiagram — the engine laid vpc out at its build-time default size,
+     reserved s3's layer slot in the gap under THAT, and the stamp then grew
+     vpc downward over s3's row. Pre-packed, the engine reserves the real
+     333px and s3 lands in its own layer, fully outside every group frame —
+     a non-member can no longer straddle a boundary. Members are still
+     stamped parent-relative AFTER placement (5b); only the SIZING moved. */
   const depth = (id: string): number => {
     let d = 0;
     let cur = parentOf.get(id);
@@ -149,6 +293,47 @@ export function compileGobi(text: string, opts?: GobiCompileOptions): GobiCompil
     gNode.height = pack.h + TOP + PAD;
     gNode.style = {width: pack.w + 2 * PAD, height: pack.h + TOP + PAD};
   }
+
+  const lanes = new Map<string, LayoutLanePoint[]>();
+  /* P3 (t_8bcd8886) — resolve the shape directives. `rank: N` attrs become
+   * minimum-layer pins; `layout wrapped [rows:N]` / `aspect <ratio>` become
+   * the wrap directive. A document that speaks none of them passes nothing
+   * (byte-identical layout, the corpus pins it). */
+  const minLayer = new Map<string, number>();
+  for (const s of ast.statements) {
+    if (s.kind === 'node' && s.attrs.rank !== undefined) minLayer.set(s.id, Number(s.attrs.rank));
+  }
+  const wrap = ast.layout
+    ? (ast.layout.rows != null
+      ? {mode: 'rows' as const, rows: ast.layout.rows}
+      : {mode: 'auto' as const})
+    : ast.aspect != null
+      ? {mode: 'aspect' as const, aspect: ast.aspect}
+      : undefined;
+  const notes: string[] = []; /* P3-REPAIR (t_b57828d8): R5 advisory channel */
+  const placed = layoutDiagram(participants, lifted, {
+    direction: ast.direction,
+    spacing: {x: 70, y: 24},
+    lanes,
+    notes,
+    ...(minLayer.size ? {minLayer} : {}),
+    ...(wrap ? {wrap} : {}),
+  });
+  for (const [id, p] of placed) {
+    const n = nodes.find((t) => t.id === id);
+    if (n) n.position = {x: p.x, y: p.y};
+  }
+  // P1 DUMMY RANKS: lift the engine's per-gap cut points back onto the
+  // shells (same idiom as the labelOffset stamp-back) so docEdges can
+  // emit them. Keys are shell ids — the lift spread preserves identity.
+  for (const [id, pts] of lanes) {
+    const sh = edgeShells.find((t) => t.id === id);
+    if (sh) (sh.data as {lane?: {x: number; y: number}[]}).lane = pts;
+  }
+
+  /* 5b. GROUPS — top-down STAMP: members are written inside wherever the
+     layer engine puts the group. The bottom-up PACK + sizing lives in 5a,
+     before layoutDiagram (P1 COMMIT 4) so the engine reserves real room. */
   for (const g of [...groupsWithMembers].reverse()) {
     const gNode = nodes.find((n) => n.id === g);
     const pack = packOf.get(g);
@@ -234,81 +419,9 @@ export function compileGobi(text: string, opts?: GobiCompileOptions): GobiCompil
     return {x: lx, y: ly, vertical: Math.abs(tp.y - sp.y) > Math.abs(tp.x - sp.x)};
   });
 
-  /* 7. EMIT — nodes in canvas READING order (y, then x) of their absolute
-     positions: deterministic, and it matches the spec §3.2 golden, which
-     prints broker(0,0) → orders(260,0) → consumer(520,0) even though the
-     group is declared FIRST. ROUND GOBI-LAYOUT-2: member positions are
-     ALREADY parent-relative (the 5b stamp writes the React Flow model), so
-     the absolute sort key resolves the parent chain and the old
-     subtract-the-parent conversion pass is GONE — it existed only to undo the
-     stamp's absolute write, the same write that double-counted the group
-     origin in 5c/5d. */
-  const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const absPos = new Map<string, {x: number; y: number}>();
-  const absOfId = (id: string): {x: number; y: number} => {
-    if (absPos.has(id)) return absPos.get(id)!;
-    const n = nodeById.get(id)!;
-    const par = n.parentId ? absOfId(n.parentId) : {x: 0, y: 0};
-    const p = {x: par.x + n.position.x, y: par.y + n.position.y};
-    absPos.set(id, p);
-    return p;
-  };
-  for (const n of nodes) absOfId(n.id);
-  nodes.sort((a, b) => {
-    const pa = absPos.get(a.id)!, pb = absPos.get(b.id)!;
-    return pa.y - pb.y || pa.x - pb.x;
-  });
-
-  /* 7. EMIT — project the shells + specs into the neutral document. */
-  const docNodes: GobiDocNode[] = nodes.map((s) => {
-    const spec = specs.get(s.id)!;
-    return {
-      id: s.id,
-      kind: spec.kind,
-      label: spec.label,
-      ...(spec.sub !== undefined ? {sub: spec.sub} : {}),
-      ...(spec.kicker !== undefined ? {kicker: spec.kicker} : {}),
-      ...(spec.icon !== undefined ? {icon: spec.icon} : {}),
-      ...(spec.color !== undefined ? {color: spec.color} : {}),
-      ...(spec.body !== undefined ? {body: spec.body} : {}),
-      ...(spec.textStyle !== undefined ? {textStyle: spec.textStyle} : {}),
-      ...(spec.columns !== undefined ? {columns: spec.columns} : {}),
-      size: {w: s.width as number, h: s.height as number},
-      position: {x: s.position.x, y: s.position.y},
-      ...(s.parentId ? {parent: s.parentId} : {}),
-    };
-  });
-  const docEdges: GobiDocEdge[] = edgeShells.map((sh, i) => {
-    const spec = edgeSpecs[i];
-    const pinned = (sh.data as {labelOffset?: {x: number; y: number}} | undefined)?.labelOffset;
-    return {
-      id: spec.id,
-      from: spec.from,
-      to: spec.to,
-      fromHandle: sh.sourceHandle as string,
-      toHandle: sh.targetHandle as string,
-      ...(spec.label !== undefined ? {label: spec.label} : {}),
-      ...(spec.techn !== undefined ? {techn: spec.techn} : {}),
-      ...(spec.card !== undefined ? {card: spec.card} : {}),
-      dash: spec.dash,
-      ...(spec.flow !== undefined ? {flow: spec.flow} : {}),
-      ...(spec.flowIcon !== undefined ? {flowIcon: spec.flowIcon} : {}),
-      ...(spec.flowCount !== undefined ? {flowCount: spec.flowCount} : {}),
-      ...(pinned !== undefined ? {labelOffset: pinned} : {}),
-    };
-  });
-
-  return {
-    ok: true,
-    doc: {
-      docVersion: 1,
-      name: ast.board?.name ?? 'Untitled',
-      direction: ast.direction,
-      ...(ast.theme ? {theme: ast.theme} : {}),
-      nodes: docNodes,
-      edges: docEdges,
-    },
-  };
+  /* 7. EMIT — the shared projection (the closure above); the layered path
+   * never sets `sequence`, so its doc serialises byte-identically. */
+  return withNotes(emitDoc(), notes, orgFallNotes);
 }
 
 /* ------------------------------------------------------------------ build */
@@ -327,6 +440,10 @@ type NodeSpec = {
   body?: 'card' | 'label-only';
   textStyle?: {align: string; vAlign: string};
   columns?: GobiDocColumn[];
+  /** P2 — the matrix reading; written INSTEAD of columns (R6 §d rule 5). */
+  matrix?: GobiDocMatrix;
+  /** P6 — `lane:` on a group: the band order. Present only when authored. */
+  lane?: number;
 };
 
 function buildWork(ast: GobiAst, opts?: GobiCompileOptions): {nodes: FlowNode[]; order: string[]; specs: Map<string, NodeSpec>} {
@@ -349,6 +466,17 @@ function buildWork(ast: GobiAst, opts?: GobiCompileOptions): {nodes: FlowNode[];
     /* table — its own kind (a column list is not a Shape). The language's
        own default colour is resolved HERE, not on the surface. */
     if (stmt.nodeKind === 'table') {
+      /* P2 — a matrix block writes `matrix` INSTEAD of `columns`; the doc
+       * node carries the plain-string form (quoting was authoring truth). */
+      const matrix: GobiDocMatrix | undefined = stmt.matrix
+        ? {
+            header: stmt.matrix.header.map((c) => c.text),
+            rows: stmt.matrix.rows.map((r) => ({
+              cells: r.cells.map((c) => c.text),
+              ...(r.band ? {band: true as const} : {}),
+            })),
+          }
+        : undefined;
       const columns: GobiDocColumn[] = (stmt.columns ?? []).map((c) => ({
         name: c.name, type: c.type,
         ...(c.pk ? {pk: true as const} : {}), ...(c.fk ? {fk: true as const} : {}),
@@ -359,15 +487,22 @@ function buildWork(ast: GobiAst, opts?: GobiCompileOptions): {nodes: FlowNode[];
       specs.set(stmt.id, {
         kind: 'table', label: stmt.title ?? stmt.id,
         color: (stmt.attrs.color as string) ?? 'cyan',
-        columns,
+        ...(matrix ? {matrix} : {columns}),
       });
       /* LAYOUT-FOLLOWS-WIDTH — with the surface's style + density the table's
          width is its CONTENT's (model/tableWidth.ts, the same function the
          adapter and the card read); without options the neutral geometry stands.
          TABLE-HEIGHT: the HEIGHT too — the layout reserves the rows' own box (a
-         6-row card must not run into the node below it); the canvas node stores NEITHER. */
-      const tw = opts ? tableNaturalWidth({columns}, opts.style, opts.density) : size.w;
-      const th = opts ? tableNaturalHeight({columns}, opts.style, opts.density) : size.h;
+         6-row card must not run into the node below it); the canvas node stores NEITHER.
+         P2: a MATRIX has no neutral palette box — its content IS the box, at the
+         default density whenever no board style opts in (no existing corpus
+         document is a matrix, so this cannot move a pinned byte). */
+      const tw = matrix
+        ? tableNaturalWidth({matrix}, opts?.style, opts?.density)
+        : opts ? tableNaturalWidth({columns}, opts.style, opts.density) : size.w;
+      const th = matrix
+        ? tableNaturalHeight({matrix}, opts?.style, opts?.density)
+        : opts ? tableNaturalHeight({columns}, opts.style, opts.density) : size.h;
       nodes.push({
         id: stmt.id, type: 'table', position: {x: 0, y: 0},
         width: tw, height: th,
@@ -391,8 +526,15 @@ function buildWork(ast: GobiAst, opts?: GobiCompileOptions): {nodes: FlowNode[];
     } else {
       if (stmt.attrs.sub !== undefined) spec.sub = stmt.attrs.sub;
       if (stmt.attrs.kicker) spec.kicker = stmt.attrs.kicker;
+      /* P4 (E1) — `eyebrow:` OVERRIDES the registry label on the same painted
+       * slot (kicker). Absent ⇒ no property is written ⇒ byte-identical output
+       * for every doc that never says it (E2). */
+      if (stmt.attrs.eyebrow) spec.kicker = stmt.attrs.eyebrow;
       if (stmt.attrs.icon) spec.icon = stmt.attrs.icon;
       if (stmt.attrs.color) spec.color = stmt.attrs.color;
+      /* P6 (t_d96961b5) — `lane:` on a group: the band order (1-based).
+       * Structural misuse is refused by validateGobi; here it only rides. */
+      if (stmt.attrs.lane !== undefined) spec.lane = Number(stmt.attrs.lane);
       /* GOBI-TEXT-FIT (R3) — the body layout is the AUTHOR's choice, and the
          language reaches the model's own `body: 'card' | 'label-only'`.
          `body:card` / `body:simple` wins verbatim; the DEFAULT is
@@ -406,7 +548,7 @@ function buildWork(ast: GobiAst, opts?: GobiCompileOptions): {nodes: FlowNode[];
          kinds only. */
       if (stmt.shape !== 'note' && stmt.shape !== 'group') {
         spec.body = gobiBodyOf(stmt.attrs.body)
-          ?? ((stmt.attrs.sub || stmt.attrs.kicker) ? 'card' : 'label-only');
+          ?? ((stmt.attrs.sub || stmt.attrs.kicker || stmt.attrs.eyebrow) ? 'card' : 'label-only');
       }
     }
 

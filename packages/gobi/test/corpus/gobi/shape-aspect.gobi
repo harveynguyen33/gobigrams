@@ -1,0 +1,30 @@
+board "shape aspect — release pipeline"
+direction LR
+aspect 1.4
+plan = terminator "plan"
+code = process "code"
+lint = process "lint"
+unit = process "unit tests"
+gate = decision "ci green?"
+build = process "build image"
+scan = process "scan cves"
+sig = process "sign"
+stage = terminator "stage"
+smoke = process "smoke"
+approve = decision "approved?"
+prod = terminator "prod"
+reject = terminator "reject"
+
+plan -> code
+code -> lint
+lint -> unit
+unit -> gate
+gate -> build "yes"
+gate -> plan "no"
+build -> scan
+scan -> sig
+sig -> stage
+stage -> smoke
+smoke -> approve
+approve -> prod "yes"
+approve -> reject "no"

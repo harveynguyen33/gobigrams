@@ -1,0 +1,275 @@
+{
+  "id": "corpus-lane-bands",
+  "name": "Release swimlane",
+  "nodes": [
+    {
+      "id": "cust",
+      "type": "goblin",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "width": 830,
+      "height": 253,
+      "style": {
+        "width": 830,
+        "height": 253
+      },
+      "data": {
+        "shape": "group",
+        "kicker": "boundary",
+        "title": "Customer",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "",
+        "colorKey": "cyan",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        },
+        "lane": 1
+      }
+    },
+    {
+      "id": "req",
+      "type": "goblin",
+      "position": {
+        "x": 140,
+        "y": 68
+      },
+      "width": 290,
+      "height": 145,
+      "style": {
+        "width": 290,
+        "height": 145
+      },
+      "data": {
+        "shape": "service",
+        "kicker": "service",
+        "title": "Request",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "server",
+        "colorKey": "cyan",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "cust"
+    },
+    {
+      "id": "pay",
+      "type": "goblin",
+      "position": {
+        "x": 500,
+        "y": 68
+      },
+      "width": 290,
+      "height": 145,
+      "style": {
+        "width": 290,
+        "height": 145
+      },
+      "data": {
+        "shape": "service",
+        "kicker": "service",
+        "title": "Payment",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "server",
+        "colorKey": "cyan",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "cust"
+    },
+    {
+      "id": "ops",
+      "type": "goblin",
+      "position": {
+        "x": 0,
+        "y": 301
+      },
+      "width": 830,
+      "height": 253,
+      "style": {
+        "width": 830,
+        "height": 253
+      },
+      "data": {
+        "shape": "group",
+        "kicker": "boundary",
+        "title": "Operations",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "",
+        "colorKey": "amber",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        },
+        "lane": 2
+      }
+    },
+    {
+      "id": "tx",
+      "type": "goblin",
+      "position": {
+        "x": 140,
+        "y": 68
+      },
+      "width": 290,
+      "height": 145,
+      "style": {
+        "width": 290,
+        "height": 145
+      },
+      "data": {
+        "shape": "service",
+        "kicker": "service",
+        "title": "Ledger write",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "server",
+        "colorKey": "cyan",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "ops"
+    },
+    {
+      "id": "ok",
+      "type": "goblin",
+      "position": {
+        "x": 500,
+        "y": 68
+      },
+      "width": 290,
+      "height": 145,
+      "style": {
+        "width": 290,
+        "height": 145
+      },
+      "data": {
+        "shape": "service",
+        "kicker": "service",
+        "title": "Confirm",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "server",
+        "colorKey": "cyan",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "ops"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "goblinEdge",
+      "source": "req",
+      "target": "pay",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate",
+        "lane": [
+          {
+            "x": 465,
+            "y": 140.5
+          }
+        ]
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "e2",
+      "type": "goblinEdge",
+      "source": "pay",
+      "target": "tx",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate",
+        "lane": [
+          {
+            "x": 465,
+            "y": 441.5
+          }
+        ]
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "e3",
+      "type": "goblinEdge",
+      "source": "tx",
+      "target": "ok",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate",
+        "lane": [
+          {
+            "x": 465,
+            "y": 441.5
+          }
+        ]
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    }
+  ],
+  "updatedAt": 1234567890123,
+  "preset": "custom"
+}

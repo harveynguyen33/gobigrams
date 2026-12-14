@@ -31,6 +31,23 @@ for (const [kind, meta] of Object.entries(GOBI_KIND_ITEM)) {
   if (item?.size) GOBI_KIND_GEOMETRY[kind] = {w: item.size.width, h: item.size.height};
 }
 
+/** P4 — kind word → the eyebrow word the canvas PAINTS for that kind: the
+ *  palette item's factory kicker (storage paints "object store", NOT its
+ *  label "Storage"), uppercased. The ONE datum the painted node,
+ *  gobi_vocabulary and future `eyebrow:` documentation all read.
+ *  `eyebrow:"…"` (the attr, P4) overrides this per node; ABSENT it changes
+ *  nothing. */
+export const GOBI_KIND_EYEBROW: Record<string, string> = {};
+for (const [kind, meta] of Object.entries(GOBI_KIND_ITEM)) {
+  const item = ITEMS.find((p) => p.label === meta.label);
+  if (!item) continue;
+  /* The painted default lives on the FACTORY's kicker (storage → "object
+   * store"), not on the label; kinds without a kicker fall back to the label. */
+  const made = item.make() as { kicker?: string };
+  const eyebrow = made.kicker ?? item.label;
+  if (eyebrow) GOBI_KIND_EYEBROW[kind] = eyebrow.toUpperCase();
+}
+
 /** The kind vocabulary, re-exported so the corpus's fixture-per-kind
  * enumeration reads ONE registry module (SPEC §F: coverage is enumerated
  * FROM the registry — the corpus cannot silently miss a new kind). */

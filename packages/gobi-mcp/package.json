@@ -5,7 +5,7 @@
   "description": "The .gobi AI-agent door — a stdio MCP server over @techgoblin/gobi-core: gobi_validate / gobi_render / gobi_png / gobi_describe.",
   "license": "MIT",
   "author": "Harvey Nguyen <harvey.nguyen33@gmail.com> (https://github.com/harveynguyen33)",
-  "homepage": "https://gobigrams.tech-goblin.com",
+  "homepage": "https://gobigrams.techgoblin.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/harveynguyen33/gobigrams.git",

@@ -186,7 +186,17 @@
           "x": 31.2,
           "y": 0
         },
-        "labelPinned": true
+        "labelPinned": true,
+        "lane": [
+          {
+            "x": -1,
+            "y": 431
+          },
+          {
+            "x": -1,
+            "y": 670
+          }
+        ]
       },
       "label": "warm",
       "markerEnd": {

@@ -9,6 +9,10 @@ import {textStyleVars, alignForBody, vAlignForBody, type TextStyle} from '../lay
 import {paintRotation, rotateTransform} from '../canvas/rotation';
 import {InlineTitle} from '../components/InlineTitle';
 import {SHAPE_MIN_PX} from './customShape';
+/* P3-21 — the note's own DEFAULT box (180x64) names rule (b) of the mount
+   classification: a height equal to the shape default cannot be a human
+   decision, so the fitter may own it. */
+import {SIZE_EXCEPTIONS} from '../layout/nodeSizes';
 
 /** Shapes that are resizable — I5: every shape in SHAPES can be resized in
  *  both directions; the .node body fills the RF wrapper, so any width/height
@@ -253,6 +257,75 @@ function NodeHandles({nodeId}: {nodeId: string}) {
   );
 }
 
+/* P3-24 — node ids whose CURRENT height this session knows came from the
+   fitter, not a human resize. Populated three ways: the mount classification
+   below (a saved height equal to the natural content height ±8px was written
+   by an earlier fit), the live growth path (the fitter adds ids it fits
+   itself), and NEVER by a resize gesture (onResizeStart deletes the id for
+   good). Module-level on purpose: it must survive remounts within the
+   session, and it must NOT live in node data — a transient marker reaching a
+   saved document is a defect this project has already paid for once. */
+const autoFit = new Set<string>();
+
+/* Hidden content a child clips INTERNALLY (the title box clips its own
+   lines: last.bottom then reads the BOX bottom, which sits above the body's
+   bottom — the clip metric would false-negative "fits" while text is still
+   hidden, measured run 5: the grow ladder stopped at 201 for content
+   needing ~212). scrollHeight exposes what the box hides. */
+const hiddenOf = (el: HTMLElement): number => Math.max(0, Math.ceil(el.scrollHeight - el.clientHeight));
+
+/* RF zoom: rect distances live in SCREEN px (the viewport's CSS transform
+   scales them), while computed-style insets/paddings are LAYOUT px. Mixing
+   them misclassifies at zoom != 1 — measured: a genuinely fitted 216 read
+   as |216 - 155| at zoom ~0.73 and was refused. Normalize rect distances
+   by the viewport's transform scale so everything is layout px like H. */
+const zoomScaleOf = (el: HTMLElement): number => {
+  const vp = el.closest('.react-flow__viewport') as HTMLElement | null;
+  if (!vp) return 1;
+  const t = getComputedStyle(vp).transform;
+  if (!t || t === 'none') return 1;
+  const m = t.match(/^matrix\(([^,]+),/); /* matrix(a, b, ...) — a is the x scale */
+  const a = m ? parseFloat(m[1]) : 1;
+  return a > 0.01 ? a : 1;
+};
+
+/* P3-24 — the natural height AT THE CURRENT SCALE, in layout px. Clearing the wrapper
+   height to measure does not work on this tree (measured, probe5): the
+   body is absolutely positioned with px insets and a scale-coupled
+   padding, so an unconstrained wrapper reads ~130 for content that needs
+   ~210 at the fitted scale — every clear-based measure shrank the very
+   fonts it was measuring. Instead read what the content occupies in the
+   LIVE layout: each visible element's bottom from the body's top edge
+   (a child hiding overflow counts at its scroll height — hiddenOf), plus
+   the body's bottom padding and the two vertical insets. */
+const naturalHeightOf = (body: HTMLElement): number | null => {
+  const kids = [...body.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+  if (!kids.length) return null;
+  const cb = getComputedStyle(body);
+  const scale = zoomScaleOf(body);
+  const bodyTop = body.getBoundingClientRect().top;
+  let extent = 0;
+  for (const k of kids) {
+    const el = k as HTMLElement;
+    const r = el.getBoundingClientRect();
+    extent = Math.max(extent, hiddenOf(el) > 1
+      ? (r.top + el.scrollHeight * scale + 2 - bodyTop) / scale
+      : (r.bottom - bodyTop) / scale);
+  }
+  return Math.ceil(
+    extent
+    + (parseFloat(cb.top) || 0) + (parseFloat(cb.bottom) || 0)
+    + (parseFloat(cb.paddingBottom) || 0) + (parseFloat(cb.borderBottomWidth) || 0));
+};
+
+/** P3-21 — a note's natural height is the CARD's, not the body's: the card
+ *  carries the vertical padding (styles.css `.note-node`, 10px top + 12px
+ *  bottom) and the body sits inside it. Reads the computed style, never writes. */
+const notePadVOf = (card: HTMLElement): number => {
+  const cb = getComputedStyle(card);
+  return (parseFloat(cb.paddingTop) || 0) + (parseFloat(cb.paddingBottom) || 0);
+};
+
 const Node = memo(({id, data, selected, width, height}: NodeProps) => {
   const d = data as unknown as NodeKind;
   const shape = asShape(d.shape);
@@ -338,6 +411,34 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
     const sideIns = (parseFloat(cb.left) || 0) + (parseFloat(cb.right) || 0);
     if (naturalW > 0) naturalWRef.current = Math.ceil(naturalW + sideIns);
   }, []);
+  /* P3-24 — classify a mount that arrives with an explicit height: if it
+     equals the natural content height (±8px), the height IS a fit an earlier
+     session's fitter wrote, so the two-way fit may own it (legacy boards heal
+     without a persisted marker). naturalHeightOf reads the live layout and
+     never touches the height, so nothing can paint; the unset-height measure
+     it replaced was wrong on this tree — it shrank the fonts it measured
+     (scale-coupled padding, measured probe5). */
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const inner = innerRef.current;
+      if (!inner) return;
+      const wrapper = inner.closest('.react-flow__node') as HTMLElement | null;
+      if (!wrapper || !wrapper.style.height) return;
+      const H = wrapper.offsetHeight;
+      const body = bodyRef.current;
+      if (!body) return;
+      const natural = naturalHeightOf(body);
+      if (natural === null) return;
+      /* P3-21 — a note's natural is the CARD's (content + cardPadV); and a
+         note still at the shape default (180x64) is a fresh note — a height
+         no human chose — so the fitter owns it too. */
+      const isNote = shape === 'note';
+      const naturalCard = natural + (isNote ? notePadVOf(inner) : 0);
+      if (Math.abs(H - naturalCard) <= 8 ||
+          (isNote && H === SIZE_EXCEPTIONS.note.size.height)) autoFit.add(id);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
   useEffect(() => {
     const inner = innerRef.current, body = bodyRef.current;
     if (!inner || !body) return;
@@ -345,8 +446,10 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
     const check = () => {
       const wrapper = inner.closest('.react-flow__node') as HTMLElement | null;
       if (!wrapper) return;
-      // the user resized: RF wrote an explicit height — hands off
-      if (wrapper.style.height) {
+      // P3-24 — an explicit height is only ours to touch when autoFit holds
+      // the id (written by this session's fitter, or classified at mount as
+      // a legacy fit). A human resize deleted the id at onResizeStart: hands off.
+      if (wrapper.style.height && !autoFit.has(id)) {
         /* ROUND BF §2.4 — the bail-out no longer discards the floors: the
            wrapper is sized, so measure the content INTRINSICALLY instead. */
         measureNatural();
@@ -355,15 +458,66 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
       /* The metric is the LAST CONTENT ELEMENT's bottom vs the body's bottom —
          scrollHeight misses glyph descenders (p/y paint below their line box
          with overflow:hidden, invisible to scroll metrics): Harvey's screenshot
-         had "primary" sliced by exactly that. */
+         had "primary" sliced by exactly that — PLUS the title's internal clip
+         (hiddenOf): a clipped title box ends above the body's bottom and the
+         geometric check alone would false-negative "fits". */
       const kids = [...body.children].filter(c => (c as HTMLElement).offsetParent !== null);
       const last = kids[kids.length - 1];
-      const clipped = last ? Math.ceil(last.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 2) : 0;
+      const titleEl = body.querySelector('.node-title, .lo-title') as HTMLElement | null;
+      const hidden = titleEl ? hiddenOf(titleEl) : 0;
+      const clipped = Math.max(
+        last ? Math.ceil(last.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 2) : 0,
+        hidden > 1 ? hidden : 0);
+      /* P3-21 — NOTE FIT, both directions, from the CARD measurement
+         (body content + the card's own vertical padding) through the
+         existing both-directions writer. The generic paths below are
+         wrong for a note: the 12px shrink gate would strand a grown
+         note, and the band-ratio grow would ratchet it — a note's body
+         carries no insets so bandRatio is 1 and every pass adds +4.
+         The >1px delta guard plus onFit's own no-op bail bound writes. */
+      if (shape === 'note' && wrapper.style.height) {
+        /* The brief's formula names naturalHeightOf(body) as the content
+           source; MEASURED DEVIATION (reported in the round notes): that
+           helper reads a rect-based VISUAL extent. At scale 1 it still lands
+           the fit 3px past the painted card, and the cause is the title
+           element's +2.14px box overhang (100.14 read for 98 of content) —
+           NOT the viewport: zoom only enters via hiddenOf's +2, a screen-px
+           value the RF transform inflates. The body's own scrollHeight IS
+           the layout-px content height the formula intends (98 exact for the
+           five-line note), it is immune to the transform, and the body's
+           min-height:100% resolves to auto (measured: body offsetHeight 20
+           inside a 42px card), so the seed box cannot inflate it. */
+        const natural = body.scrollHeight;
+        if (natural > 0) {
+          const target = Math.max(floors.h, Math.ceil(natural + notePadVOf(inner)));
+          if (Math.abs(target - wrapper.offsetHeight) > 1) {
+            if (d.__onFit) d.__onFit(id, target);
+            else window.dispatchEvent(new CustomEvent('gobi:node-fit', {detail: {id, height: target}}));
+          }
+          return;
+        }
+      }
       if (clipped <= 0) {
         /* content fits: the current wrapper size IS this node's natural size —
            remembered as the resizer's floors (AQ19c/AQ19e). */
         naturalHRef.current = wrapper.offsetHeight;
         naturalWRef.current = wrapper.offsetWidth;
+        /* P3-24 — two-way fit, only on a height the fitter itself owns (the
+           autoFit check above bailed everyone else). naturalHeightOf reads the
+           live layout and is only trustworthy HERE: when the content fits the
+           box it is not hiding extent behind internal clipping. 12px of slack
+           so a 1-2px font/metric wobble cannot oscillate. floors.h — anchored
+           at the last FIT (naturalHRef above), never demoted by the shrink —
+           is the deliberate floor (AQ19c: shrink stops at the fit's 141-class
+           minimum, not at the scale-coupled compact fixed point). */
+        if (wrapper.style.height) {
+          const natural = naturalHeightOf(body);
+          if (natural !== null && natural <= wrapper.offsetHeight - 12) {
+            const target = Math.max(floors.h, Math.ceil(natural));
+            if (d.__onFit) d.__onFit(id, target);
+            else window.dispatchEvent(new CustomEvent('gobi:node-fit', {detail: {id, height: target}}));
+          }
+        }
         return;
       }
       /* PERCENT INSETS: the band is a fixed FRACTION of the node, so the node
@@ -389,6 +543,7 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
       const targetW = Math.min(340, Math.max(0, Math.ceil(naturalW + sideIns + 8)));
       naturalHRef.current = target;
       if (targetW) naturalWRef.current = targetW;
+      autoFit.add(id); /* P3-24 — the height this fit is about to write is the fitter's own */
       if (d.__onGrow) d.__onGrow(id, target, targetW);
       else window.dispatchEvent(new CustomEvent('gobi:node-grow', {detail: {id, height: target, width: targetW}}));
     };
@@ -415,22 +570,54 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
      the body box, so the RO stays silent; re-run the grow check when data
      changes, and listen for the check's report at App level. */
   useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      const inner = innerRef.current, body = bodyRef.current;
-      if (!inner || !body) return;
-      const wrapper = inner.closest('.react-flow__node') as HTMLElement | null;
-      if (!wrapper) return;
-      const kids = [...body.children].filter(c => (c as HTMLElement).offsetParent !== null);
-      const last = kids[kids.length - 1];
-      if (!last) return;
-      const over = Math.ceil(last.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 2);
-      if (over > 0) window.dispatchEvent(new CustomEvent('gobi:node-grow', {
-        /* growth-only: App's onGrow never shrinks, so a user-set height is
-           only ever RAISED by a text change — never lowered. */
+    const inner = innerRef.current, body = bodyRef.current;
+    if (!inner || !body) return;
+    /* P3-21 — notes are out of this arm entirely: its over>0 metric reads a
+       PHANTOM clip on every note (a note's body hugs its title, so
+       last.bottom - body.bottom sits at ~0 and the +2 slack rounds to 2),
+       and the arm then grows AND autoFit-adds a HUMAN-sized note, which the
+       RO note fit then collapses to content height. The RO note branch
+       owns both directions for notes. */
+    if (shape === 'note') return;
+    const wrapper = inner.closest('.react-flow__node') as HTMLElement | null;
+    if (!wrapper) return;
+    const kids = [...body.children].filter(c => (c as HTMLElement).offsetParent !== null);
+    const last = kids[kids.length - 1];
+    if (!last) return;
+    /* same two-part metric as the RO check: geometric overflow PLUS the
+       title's internal clip (hiddenOf) — the clipped title box ends above
+       the body's bottom and the geometric part alone reads "fits". */
+    const titleEl = body.querySelector('.node-title, .lo-title') as HTMLElement | null;
+    const hidden = titleEl ? hiddenOf(titleEl) : 0;
+    const over = Math.max(
+      Math.ceil(last.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 2),
+      hidden > 1 ? hidden : 0);
+    if (over > 0) {
+      /* P3-24 — the height this event is about to write is the fitter's own:
+         grant membership so the shrink path can later lower it. Without this
+         an event-grown node can grow forever and never shrink (measured
+         probe 7: retype-short left the height frozen at 216 for 1s+). */
+      autoFit.add(id);
+      window.dispatchEvent(new CustomEvent('gobi:node-grow', {
         detail: {id, height: wrapper.offsetHeight + Math.ceil(over / 0.45) + 4},
       }));
-    });
-    return () => cancelAnimationFrame(raf);
+      return;
+    }
+    /* P3-24 — no clip: the height may now be TOO TALL. Only a height the
+       fitter itself owns (autoFit) may shrink; a user resize (id deleted at
+       onResizeStart) or an unclassified explicit height stays untouched.
+       naturalHeightOf reads the live layout (no height mutation, nothing
+       can paint); 12px slack so a 1-2px wobble cannot oscillate. */
+    if (!wrapper.style.height || !autoFit.has(id)) return;
+    const H = wrapper.offsetHeight;
+    const natural = naturalHeightOf(body);
+    if (natural === null) return;
+    /* floors stay anchored at the fit (AQ19c) — never demoted by a shrink */
+    if (natural <= H - 12) {
+      const target = Math.max(floors.h, Math.ceil(natural));
+      if (d.__onFit) d.__onFit(id, target);
+      else window.dispatchEvent(new CustomEvent('gobi:node-fit', {detail: {id, height: target}}));
+    }
   }, [id, d?.title, d?.sub, d?.metric, d?.textStyle]);
 
   // Container shapes get React Flow's resize affordance when selected (C3).
@@ -468,7 +655,7 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
          and for the text-card W axis the intrinsic measure at selection time
          (the §2.4 effect above) has already set the refs before the grip is
          even grabbed. */
-      onResizeStart={() => measureNatural()}
+      onResizeStart={() => { autoFit.delete(id); measureNatural(); }}
     />
   ) : null;
 
@@ -545,6 +732,7 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
       <div
         className={`note-node${selected ? ' selected' : ''}`}
         style={{'--nc': nc, ...tsVars} as React.CSSProperties}
+        ref={innerRef}
       >
         {resizer}
         <NodeHandles nodeId={id} />
@@ -552,7 +740,7 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
         {/* ROUND V — the text lives in its own box so the root's border can stay
             unclipped: the four connect dots and, when selected, the four resize
             grips are centred ON that border. */}
-        <div className="note-body">
+        <div className="note-body" ref={bodyRef}>
           {d.kicker && <div className="node-kicker">{d.kicker}</div>}
           {d.title && (
             <div className="note-title" onDoubleClick={openTitleEdit} style={editRowStyle}>
@@ -624,7 +812,7 @@ const Node = memo(({id, data, selected, width, height}: NodeProps) => {
         {d.kicker && <div className="node-kicker">{d.kicker}</div>}
         <div className="node-title" onDoubleClick={openTitleEdit} style={editRowStyle}>
           {d.icon && <span className="node-ico"><IconGlyph icon={d.icon} /></span>}
-          <span>{d.title}</span>
+          <span title={d.title}>{d.title}</span>
           {titleEdit}
         </div>
         {d.sub && <div className="node-sub">{d.sub}</div>}

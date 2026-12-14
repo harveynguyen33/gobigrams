@@ -59,26 +59,25 @@ import {HISTORY_PIN_KEEP, planHistory, shouldCheckpoint} from './historyPolicy';
 export type SaveBoardDoc = {
   id: string; name: string; nodes: Node[]; edges: Edge[];
   preset?: PresetId;
-  /** BOARD-STYLE (2026-11-09) — the board's own table paint + spacing. Absent
-   *  stays absent: a board authored before the round carries no key. */
+  /** BOARD-STYLE (2026-11-09) — the board's own table paint + spacing; absent stays absent. */
   style?: TableStyle; density?: Density;
   /** @deprecated (PACKAGE-M fix) — ignored; boards no longer store a theme. */
   theme?: string;
   legend?: boolean;
-  /** HISTORY-V4 — the save-intent flag the SERVER's checkpoint hook reads
-   *  from the raw PUT body ('pre-restore' bypasses the 120 s sampling gap so
-   *  the replaced state lands as the auto-shadow). Never persisted, never
-   *  read back — the local adapter's checkpoint branch reads it the same
-   *  way, with the V4 brief's one refinement: byte-diff is honored even
-   *  while the gap is waived (restoring the state already live archives
-   *  nothing). */
+  /** HISTORY-V4 — the save-intent flag the SERVER's checkpoint hook reads from
+   *  the raw PUT body ('pre-restore' bypasses the 120 s sampling gap so the
+   *  replaced state lands as the auto-shadow). Never persisted, never read
+   *  back — the local adapter's checkpoint branch reads it the same way, with
+   *  the V4 brief's refinement: byte-diff is honored even while the gap is waived. */
   historyReason?: string;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER (t_dd4a49a6): text-authored `direction` header; absent stays absent. */
 };
 
 /** The document as stored/read back (BoardDoc minus the legacy theme key). */
 export type StoredBoardDoc = {
   id: string; name: string; nodes: Node[]; edges: Edge[]; updatedAt: number;
   preset?: PresetId; legend?: boolean; style?: TableStyle; density?: Density;
+  direction?: 'LR' | 'TB'; /* GOBI-HEADER (t_dd4a49a6): round-trips through save/load verbatim. */
 };
 
 /** AT-4 #3 — the flash copy for the quota path. Exported so the UI and the
@@ -92,8 +91,7 @@ export const QUOTA_MESSAGE =
 export const isQuotaError = (err: unknown): boolean =>
   !!err && typeof err === 'object' &&
   ((err as Error).name === 'QuotaExceededError' ||
-    /* Some browsers surface quota as a DOMException named elsewhere but with
-       this code; matching the code keeps the mapping honest across engines. */
+    /* Some browsers surface quota as a DOMException with this code, not the name. */
     (err as DOMException).code === 22);
 
 /* ===========================================================================
@@ -124,6 +122,7 @@ export function normalizeBoardDoc(
      Settings default); an unknown token is stored and resolved on read. */
   if (typeof doc.style === 'string') out.style = doc.style;
   if (typeof doc.density === 'string') out.density = doc.density;
+  if (doc.direction === 'LR' || doc.direction === 'TB') out.direction = doc.direction; /* GOBI-HEADER: persisted data, same contract as style/density — absent stays absent. */
   return out;
 }
 
@@ -143,6 +142,7 @@ export function isValidBoardDoc(doc: unknown): boolean {
      values are plain strings, so both backends accept exactly the same bodies. */
   if (d.style !== undefined && typeof d.style !== 'string') return false;
   if (d.density !== undefined && typeof d.density !== 'string') return false;
+  if (d.direction !== undefined && d.direction !== 'LR' && d.direction !== 'TB') return false; /* GOBI-HEADER: twin of the plugin's validateDoc verdict — only the two language tokens are legal. */
   for (const n of d.nodes as Array<Record<string, unknown>>) {
     const pos = n?.position as {x?: unknown; y?: unknown} | undefined;
     if (!n || typeof n.id !== 'string' || !pos ||

@@ -1,0 +1,24 @@
+{
+  "docVersion": 1,
+  "name": "A wrap sits one pixel from the line edge",
+  "nodes": [
+    {
+      "id": "nb",
+      "kind": "note",
+      "label": "consignment pallet scanned",
+      "textStyle": {
+        "align": "center",
+        "vAlign": "middle"
+      },
+      "size": {
+        "w": 180,
+        "h": 64
+      },
+      "position": {
+        "x": -125,
+        "y": 88
+      }
+    }
+  ],
+  "edges": []
+}

@@ -1,0 +1,6 @@
+board "bad shape — aspect and layout wrapped together"
+aspect 1.4
+layout wrapped rows:3
+a = service "A"
+b = service "B"
+a -> b

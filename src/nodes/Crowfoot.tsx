@@ -40,8 +40,19 @@ export const markerIdFor = (type: CrowFoot, key: ColorKey) => `crow-${type}-${ke
 /** The colour value a glyph is painted with — a token, so the theme cascades. */
 export const markerColorVar = (key: ColorKey) => COLOR_VAR[key];
 
-/** `refX = width / 2` puts the glyph's outer edge exactly on the node boundary.
- *  `c` is a CSS colour value — a `var(--c-*)` token, so the glyph follows the theme. */
+/** F14/R6 §e — refX at the GLYPH's border-side stroke edge: the coordinate of
+ *  the max mark's box-touching edge (bar edge 9±0.8 → 9.8; foot spread 11 +
+ *  stroke/2 → 11.75; zeroOrOne's bar 17.75; zeroOrMany's prong base 19.75).
+ *  `refX = width/2` buried 4–9px of every glyph inside the entity box
+ *  (measured); the border-side edge puts the mark ON the perimeter, body
+ *  outside, for BOTH markers (auto and auto-start-reverse mirror about it).
+ *  exportSvg's CROW table carries the SAME four numbers — harness C7 pins
+ *  the two tables equal. */
+export const CROW_REFX: Record<CrowFoot, number> = {
+  one: 9.8, many: 11.75, zeroOrOne: 17.75, zeroOrMany: 19.75,
+};
+
+/** `c` is a CSS colour value — a `var(--c-*)` token, so the glyph follows the theme. */
 const GLYPH = {
   one: {width: 10, content: (c: string) => <path d="M9 1 V11" stroke={c} strokeWidth={1.6} />},
   many: {
@@ -58,7 +69,9 @@ const GLYPH = {
     width: 18,
     content: (c: string) => (
       <g stroke={c} strokeWidth={1.5} fill="none">
-        <circle cx="13.5" cy="6" r="3.2" />
+        {/* F14 — the ring sits BEHIND the bar (cx 13.5 clipped the bar's
+            stroke; 11.5 clears it by 0.8px, its own stroke half). */}
+        <circle cx="11.5" cy="6" r="3.2" />
         <path d="M17 1 V11" />
       </g>
     ),
@@ -67,7 +80,9 @@ const GLYPH = {
     width: 20,
     content: (c: string) => (
       <g stroke={c} strokeWidth={1.5} fill="none">
-        <circle cx="15.5" cy="6" r="3.2" />
+        {/* F14 — the ring BEHIND the foot's open end (the prong base at x=9);
+            cx 15.5 painted INSIDE the prong triangle, cx 4 clears it. */}
+        <circle cx="4" cy="6" r="3.2" />
         <path d="M9 1 L19 6" />
         <path d="M9 11 L19 6" />
         <path d="M9 6 L19 6" />
@@ -94,7 +109,7 @@ export function CrowFootDefs({keys}: {keys: ColorKey[]}) {
               markerWidth={g.width}
               markerHeight={12}
               viewBox={`0 0 ${g.width} 12`}
-              refX={g.width / 2}
+              refX={CROW_REFX[t]}
               refY={6}
               orient="auto-start-reverse"
               markerUnits="userSpaceOnUse"

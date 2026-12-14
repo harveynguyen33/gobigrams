@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Wrap edge",
-  "direction": "TB",
   "nodes": [
     {
       "id": "ship",

@@ -1,0 +1,303 @@
+{
+  "id": "corpus-mindmap-two-sided",
+  "name": "Gobigrams map",
+  "nodes": [
+    {
+      "id": "rend",
+      "type": "goblin",
+      "position": {
+        "x": -40,
+        "y": -68
+      },
+      "width": 260,
+      "height": 260,
+      "style": {
+        "width": 260,
+        "height": 260
+      },
+      "data": {
+        "shape": "group",
+        "kicker": "boundary",
+        "title": "render",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "lang",
+      "type": "goblin",
+      "position": {
+        "x": 574,
+        "y": -68
+      },
+      "width": 260,
+      "height": 260,
+      "style": {
+        "width": 260,
+        "height": 260
+      },
+      "data": {
+        "shape": "group",
+        "kicker": "boundary",
+        "title": "language",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "rad",
+      "type": "goblin",
+      "position": {
+        "x": 40,
+        "y": 68
+      },
+      "width": 180,
+      "height": 64,
+      "style": {
+        "width": 180,
+        "height": 64
+      },
+      "data": {
+        "shape": "note",
+        "kicker": "note",
+        "title": "radial",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "sticky-note",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "rend"
+    },
+    {
+      "id": "seq",
+      "type": "goblin",
+      "position": {
+        "x": 40,
+        "y": 68
+      },
+      "width": 180,
+      "height": 64,
+      "style": {
+        "width": 180,
+        "height": 64
+      },
+      "data": {
+        "shape": "note",
+        "kicker": "note",
+        "title": "sequence",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "sticky-note",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "lang"
+    },
+    {
+      "id": "core",
+      "type": "goblin",
+      "position": {
+        "x": 252,
+        "y": 16
+      },
+      "width": 290,
+      "height": 145,
+      "style": {
+        "width": 290,
+        "height": 145
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "Gobigrams",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "green",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "thm",
+      "type": "goblin",
+      "position": {
+        "x": 40,
+        "y": 156
+      },
+      "width": 180,
+      "height": 64,
+      "style": {
+        "width": 180,
+        "height": 64
+      },
+      "data": {
+        "shape": "note",
+        "kicker": "note",
+        "title": "themes",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "sticky-note",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "rend"
+    },
+    {
+      "id": "swl",
+      "type": "goblin",
+      "position": {
+        "x": 40,
+        "y": 156
+      },
+      "width": 180,
+      "height": 64,
+      "style": {
+        "width": 180,
+        "height": 64
+      },
+      "data": {
+        "shape": "note",
+        "kicker": "note",
+        "title": "swimlane",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "sticky-note",
+        "colorKey": "slate",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      },
+      "parentId": "lang"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "goblinEdge",
+      "source": "core",
+      "target": "seq",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "e2",
+      "type": "goblinEdge",
+      "source": "core",
+      "target": "swl",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "right",
+      "targetHandle": "left"
+    },
+    {
+      "id": "e3",
+      "type": "goblinEdge",
+      "source": "core",
+      "target": "rad",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    },
+    {
+      "id": "e4",
+      "type": "goblinEdge",
+      "source": "core",
+      "target": "thm",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "left",
+      "targetHandle": "right"
+    }
+  ],
+  "updatedAt": 1234567890123,
+  "preset": "custom"
+}

@@ -24,6 +24,9 @@
  *   Mod+g / Mod+Shift+g               groupSelection() / ungroupSelection()  [not canvasLock]
  *   Alt+L (code KeyL)                 toggleLockSelection()                  [not canvasLock]
  *   Mod+c                     copySelection()
+ *   Mod+Shift+C               copyBoardPng() — the board as PNG on the
+ *                             clipboard [AH t_6907d6ea; inert where the
+ *                             clipboard API is unavailable]
  *   Mod+v                     pasteClipboard(40, true)
  *   Mod+d                     duplicateSelection()
  *   F2                        setTitleEdit({id, at}) on the sole selected
@@ -71,6 +74,9 @@ export interface KeyboardShortcutsCtx {
   undo: () => void;
   redo: () => void;
   copySelection: () => void;
+  /** ROUND AH (t_6907d6ea) — Cmd/Ctrl+Shift+C: the board as PNG through the
+   *  ONE clipboard brain; no-op where clipboardUsable() is false. */
+  copyBoardPng: () => void;
   pasteClipboard: (offset?: number, atCursor?: boolean) => void;
   duplicateSelection: () => void;
   nudge: (dx: number, dy: number) => void;
@@ -113,12 +119,58 @@ export interface KeyboardShortcutsCtx {
 
 export function useKeyboardShortcuts(ctx: KeyboardShortcutsCtx): void {
   const {undo, redo, copySelection, pasteClipboard, duplicateSelection, nudge, setNodes,
-    setEdges, setSettingsOpen, setSearchPos, setHelp, setBoardsOpen, settingsOpen,
+    setEdges, setSettingsOpen, setSearchPos, setHelp, setBoardsOpen, settingsOpen, copyBoardPng,
     searchPos, help, boardsOpen, boardDlg, tgOpen, historyOpen, escapeGroup, canvasLock,
     groupSelection, ungroupSelection, toggleLockSelection, setPanelsVisible, togglePanel,
     readOnly, codeStale, toggleReadOnly, sel, selCount, nodesRef, setTitleEdit, toggleCode,
     railPanel, hiddenRef, isPanelVisible, revealPanel, revealPanels, rotateSelection,
     rf, searchRef} = ctx;
+
+  /* TOUCH-AUDIT-COMPANION A8 (2026-12-13) — the arrow nudge has to run in the
+     CAPTURE phase, and this is why it is not in the bubble listener below.
+
+     React Flow ships its own keyboard a11y nudge on the node element (a
+     `.react-flow__node` is a tab stop and takes focus on click). Bubble order
+     puts that handler BEFORE a window listener, so both moved the node and the
+     steps ADDED UP. Measured on the shipped defaults, one node, saved document:
+
+       node focused (what a click does): ArrowRight +6 px, Shift+ArrowRight +30 px
+       focus blurred                    : ArrowRight +1 px, Shift+ArrowRight +10 px
+
+     The binding table below has always promised 1 and 10. Capture runs before
+     the target, and `stopPropagation` keeps the second move from happening at
+     all — the app's nudge is the only writer, in both directions of the fix.
+     Guards are the ones the arrow branch actually needed, in the same order:
+     no editable target, no overlay, no view-only mode, a real selection. */
+  useEffect(() => {
+    const onArrowCapture = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'arrowleft' && k !== 'arrowright' && k !== 'arrowup' && k !== 'arrowdown') return;
+      if (isEditable(e.target)) return;
+      /* The selection PILL owns arrows when one of its controls has focus: its
+         rotate button turns 1 deg per press (`GroupRotateGrip.onKeyDown`,
+         aria-label "arrow keys nudge, Shift snaps"). Caught by
+         checks/unisurf-lock-seam B7 on the first sweep after the capture move —
+         without this the capture listener turned a rotate into a 1px nudge. */
+      const t = e.target as Element | null;
+      if (t && typeof t.closest === 'function' && t.closest('.ds-group-rotate-grip')) return;
+      if (settingsOpen || boardDlg || tgOpen || historyOpen || help || boardsOpen || searchPos) return;
+      if (readOnly || !!codeStale) return;
+      if (!nodesRef.current.some(n => n.selected)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.shiftKey ? 10 : 1;
+      if (k === 'arrowleft') nudge(-step, 0);
+      else if (k === 'arrowright') nudge(step, 0);
+      else if (k === 'arrowup') nudge(0, -step);
+      else nudge(0, step);
+    };
+    window.addEventListener('keydown', onArrowCapture, true);
+    return () => window.removeEventListener('keydown', onArrowCapture, true);
+  });   /* no dep array on purpose: the ctx object is re-created every render, and
+           the listener must always read the CURRENT guards (the M3/S2c ref
+           pattern would apply if this grew a hot path — it is one keydown). */
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -238,6 +290,17 @@ export function useKeyboardShortcuts(ctx: KeyboardShortcutsCtx): void {
         }
         return;
       }
+      /* ROUND AH (t_6907d6ea) — Cmd/Ctrl+Shift+C copies the BOARD as PNG.
+         A pure view concern (no board mutation), so it sits ABOVE the
+         read-only gate like Shift+1/Shift+2; copyBoardPng itself is inert
+         where clipboardUsable() is false (plain-http / file:// origins).
+         Windows/Linux Chrome owns Ctrl+Shift+C for DevTools — there the
+         chord may never reach the page; the dialog button still works. */
+      if (mod && e.shiftKey && e.code === 'KeyC' && copyBoardPng) {
+        e.preventDefault();
+        copyBoardPng();
+        return;
+      }
       // Part B: review mode / UNISURF-S4 stale own no mutation. Placed after
       // `isEditable`, Settings, Escape and Shift+1 (viewport/surface changes)
       // on purpose; everything below mutates. `?` stays available (pure read).
@@ -281,18 +344,10 @@ export function useKeyboardShortcuts(ctx: KeyboardShortcutsCtx): void {
         }
         return;
       }
-      // arrow keys nudge the selection: 1px, Shift+arrow 10px
-      if (k === 'arrowleft' || k === 'arrowright' || k === 'arrowup' || k === 'arrowdown') {
-        const step = e.shiftKey ? 10 : 1;
-        const selAny = nodesRef.current.some(n => n.selected);
-        if (!selAny) return;
-        e.preventDefault();
-        if (k === 'arrowleft') nudge(-step, 0);
-        else if (k === 'arrowright') nudge(step, 0);
-        else if (k === 'arrowup') nudge(0, -step);
-        else nudge(0, step);
-        return;
-      }
+      /* ARROWS ARE NOT HERE ANY MORE — they moved to the capture listener
+         above this effect (see `onArrowCapture`): React Flow's own a11y nudge
+         runs on the FOCUSED NODE, i.e. before this bubble listener, so a click
+         (which focuses the node) made every arrow press move twice. */
       // D3: Escape clears node + edge selection and closes any open popovers
       // (handled above, before the overlay guard — Escape must stay the way out).
       if (k === '?') { setHelp(h => !h); return; }
@@ -314,5 +369,5 @@ export function useKeyboardShortcuts(ctx: KeyboardShortcutsCtx): void {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo, copySelection, pasteClipboard, duplicateSelection, nudge, setNodes, setEdges, searchPos, help, boardsOpen, settingsOpen, escapeGroup,
       groupSelection, ungroupSelection, toggleLockSelection,
-      setPanelsVisible, readOnly, codeStale, toggleReadOnly, boardDlg, tgOpen, toggleCode, sel, selCount, setTitleEdit, canvasLock, railPanel]);
+      setPanelsVisible, readOnly, codeStale, toggleReadOnly, boardDlg, tgOpen, toggleCode, sel, selCount, setTitleEdit, canvasLock, railPanel, copyBoardPng]);
 }

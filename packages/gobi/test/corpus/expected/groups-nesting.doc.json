@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Groups nesting",
-  "direction": "TB",
   "nodes": [
     {
       "id": "cluster",
@@ -16,8 +15,8 @@
         "h": 333
       },
       "position": {
-        "x": -245,
-        "y": 224
+        "x": -574,
+        "y": 357
       }
     },
     {

@@ -1,0 +1,400 @@
+{
+  "id": "corpus-sequence-login",
+  "name": "Login sequence",
+  "nodes": [
+    {
+      "id": "usr",
+      "type": "goblin",
+      "position": {
+        "x": 24,
+        "y": 28
+      },
+      "width": 132,
+      "height": 46,
+      "style": {
+        "width": 132,
+        "height": 46
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "User",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "green",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "web",
+      "type": "goblin",
+      "position": {
+        "x": 296,
+        "y": 28
+      },
+      "width": 132,
+      "height": 46,
+      "style": {
+        "width": 132,
+        "height": 46
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "Web app",
+        "sub": "Next 16",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "cyan",
+        "body": "card",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "idp",
+      "type": "goblin",
+      "position": {
+        "x": 554.8,
+        "y": 28
+      },
+      "width": 132,
+      "height": 46,
+      "style": {
+        "width": 132,
+        "height": 46
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "Auth0",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "amber",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "db",
+      "type": "goblin",
+      "position": {
+        "x": 704.8,
+        "y": 28
+      },
+      "width": 132,
+      "height": 46,
+      "style": {
+        "width": 132,
+        "height": 46
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "users DB",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "violet",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    },
+    {
+      "id": "mq",
+      "type": "goblin",
+      "position": {
+        "x": 854.8,
+        "y": 28
+      },
+      "width": 132,
+      "height": 46,
+      "style": {
+        "width": 132,
+        "height": 46
+      },
+      "data": {
+        "shape": "actor",
+        "kicker": "actor",
+        "title": "audit.log",
+        "sub": "",
+        "metric": "",
+        "metricUnit": "",
+        "icon": "user",
+        "colorKey": "slate",
+        "body": "label-only",
+        "textStyle": {
+          "align": "center",
+          "vAlign": "middle"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "goblinEdge",
+      "source": "usr",
+      "target": "web",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "POST /login",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e2",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "idp",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "authorize + PKCE",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e3",
+      "type": "goblinEdge",
+      "source": "idp",
+      "target": "web",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)",
+        "strokeDasharray": "6 4"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "authorization code",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e4",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "idp",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "token exchange",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e5",
+      "type": "goblinEdge",
+      "source": "idp",
+      "target": "web",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)",
+        "strokeDasharray": "6 4"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "id_token + refresh",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e6",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "db",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "upsert user",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e7",
+      "type": "goblinEdge",
+      "source": "db",
+      "target": "web",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)",
+        "strokeDasharray": "6 4"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "row",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e8",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "usr",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)",
+        "strokeDasharray": "6 4"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "401 + error page",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e9",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "mq",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "login.ok",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e10",
+      "type": "goblinEdge",
+      "source": "web",
+      "target": "usr",
+      "animated": false,
+      "style": {
+        "stroke": "var(--c-slate)",
+        "strokeDasharray": "6 4"
+      },
+      "data": {
+        "shape": "bezier",
+        "offset": "center",
+        "strokeKey": "slate"
+      },
+      "label": "302 + session cookie",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "var(--c-slate)",
+        "width": 14,
+        "height": 14
+      },
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    }
+  ],
+  "updatedAt": 1234567890123,
+  "preset": "custom"
+}

@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Defaults only",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",

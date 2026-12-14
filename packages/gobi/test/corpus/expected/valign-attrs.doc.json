@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Alignment attributes",
-  "direction": "TB",
   "nodes": [
     {
       "id": "left",

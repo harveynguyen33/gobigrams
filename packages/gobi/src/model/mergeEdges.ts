@@ -46,6 +46,16 @@ const mergeData = (cur: EdgeData, fresh: EdgeData, labelChanged: boolean): EdgeD
     if (v === undefined) delete out[k];
     else out[k] = v;
   }
+  /* The lane is compiler-derived GEOMETRY (minted in toBoardDoc from the
+     compile, never authored on the canvas), recomputed on every compile.
+     Like labelOffset, it must be reconciled explicitly — the verbatim
+     {...cur} carry kept a stale lane forever after a text edit re-laid-out
+     the graph, and kept no lane at all when the canvas edge had none
+     (P1-repair R1, t_65c9a0d4). Fresh lane when the compile produced one,
+     deleted when the span shrank away. */
+  if ((fresh as Record<string, unknown>).lane !== undefined) {
+    out.lane = (fresh as Record<string, unknown>).lane;
+  } else delete out.lane;
   /* A label pin survives only while the text keeps the same label: the pin
      is anchored to the OLD string. A new label loses the pin (the compile
      may pin its own; a changed label with no compile pin re-centres). */

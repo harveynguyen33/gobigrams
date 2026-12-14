@@ -18,6 +18,8 @@ import {readToken, tokensFor, EXPORT_TOKENS} from '../theme/theme';
 import {mermaidToGraph} from '../gobi/mermaid';
 import {gobiInsert, mergeById, mergeEdges} from '../gobi/gobiInsert';
 import type {ExportNode, ExportEdge, ExportInput, SvgMeasurer} from '../export/exportSvg';
+import {clipboardUsable, copyPngToClipboard, type CopyOutcome} from '../board/boardClipboard'; /* ROUND AH (t_6907d6ea) A1 — the ONE clipboard brain */
+import {loadTransparentPref} from '../hooks/useCanvasPrefs';
 import type {OutlineShaper} from '../export/textOutline';
 
 /* Lazy thunks, verbatim from App.tsx's module scope — dynamic imports ONLY
@@ -260,7 +262,7 @@ export function useExportActions(
    * keywords (ui-*, system-ui, monospace, sans-serif) correctly never
    * name a face. A stack that matches nothing keeps <text> per row. */
 
-  const buildSvg = useCallback(async (o: {nodes: Node[]; edges: Edge[]; theme: string; outline?: boolean}): Promise<string> => {
+  const buildSvg = useCallback(async (o: {nodes: Node[]; edges: Edge[]; theme: string; outline?: boolean; transparent?: boolean}): Promise<string> => {
     const el = wrap.current?.querySelector('.react-flow__viewport') as HTMLElement | null;
     if (!el || !rf) return '';
     const b = (rf as any).getNodesBounds(o.nodes) as {x: number; y: number; width: number; height: number};
@@ -399,6 +401,8 @@ export function useExportActions(
           tokens,
           measurer: measure,
           pad: pngPad,
+          /* ROUND AH (t_6907d6ea) A4 — 'none' omits the root bg rect. */
+          background: o.transparent ? 'none' : undefined,
           outline: outlineCtx,
           fontEmbedCss: embed.css,
         });
@@ -420,13 +424,17 @@ export function useExportActions(
      appear because the scene never contains editor affordances, and every
      paint value arrives in the svgString as a literal. The pixel-diff gate
      (checks/fixtures/round-ay-png-before vs the new path) is the proof. */
-  const buildPng = useCallback(async (o: {nodes: Node[]; edges: Edge[]; theme: string}): Promise<string> => {
+  const buildPng = useCallback(async (o: {nodes: Node[]; edges: Edge[]; theme: string; transparent?: boolean}): Promise<string> => {
     const svg = await buildSvg(o);
     if (!svg) return '';
     const eff = o.theme || theme;
-    const bg = eff === theme
-      ? readToken('--bg', '#0b0b0d')
-      : tokensFor(eff, ['--bg'])['--bg'];
+    /* ROUND AH (t_6907d6ea) A4 — transparent: NO pre-fill, so corner alpha
+       stays 0 (the SVG itself omits the bg rect — background:'none'). */
+    const bg = o.transparent
+      ? undefined
+      : (eff === theme
+        ? readToken('--bg', '#0b0b0d')
+        : tokensFor(eff, ['--bg'])['--bg']);
     /* ROUND BJ — rasterise comes with the lazy export chunk. */
     const {rasterise} = await exportPngLazy();
     return rasterise(svg, {scale: pngScale, bg});
@@ -529,5 +537,20 @@ export function useExportActions(
     return () => window.removeEventListener('gobi:mermaid-import', h);
   }, [flash, tickTask]);
 
-  return [buildSvg, buildPng, boardPngForFeedback, printPdf, fileRef] as const;
+  /* ROUND AH (t_6907d6ea) A1 — copy the BOARD as PNG (the keyboard path,
+   * Cmd/Ctrl+Shift+C; full scope, the persisted PNG prefs incl. transparency
+   * read at call time). The dialog's Copy button does NOT go through this —
+   * it copies its own scope with the same builders. boardClipboard is the
+   * ONE clipboard brain (a second implementation is a defect); it resolves
+   * an outcome, never throws, and is inert where clipboardUsable() is false. */
+  const copyBoardPng = useCallback(() => {
+    if (!clipboardUsable()) return;
+    const apply = (out: CopyOutcome) => {
+      if ('reason' in out) flash(out.reason === 'denied' ? 'Clipboard refused — the browser did not allow it' : 'PNG copy failed');
+      else flash('PNG copied');
+    };
+    void copyPngToClipboard({buildDataUrl: () => buildPng({nodes, edges, theme, transparent: loadTransparentPref()})}).then(apply);
+  }, [buildPng, nodes, edges, theme, flash]);
+
+  return [buildSvg, buildPng, boardPngForFeedback, printPdf, fileRef, copyBoardPng] as const;
 }

@@ -1,0 +1,7 @@
+[
+  {
+    "line": 3,
+    "col": 1,
+    "message": "aspect and layout wrapped are mutually exclusive — aspect chooses the row count for you; keep one"
+  }
+]

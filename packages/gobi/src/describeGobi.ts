@@ -89,7 +89,7 @@ export function describeGobiDocument(doc: GobiDocument): GobiDescribe {
     }));
   const out: GobiDescribe = {
     name: doc.name,
-    direction: doc.direction,
+    direction: doc.direction ?? 'TB', /* describe reports the EFFECTIVE direction; an unspoken header is the TB default */
     nodeCount: doc.nodes.length,
     edgeCount: doc.edges.length,
     nodes: doc.nodes.map(describeNode),

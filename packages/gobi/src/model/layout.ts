@@ -1,6 +1,7 @@
 import type {FlowNode, FlowEdge} from './flowTypes';
 import {DEFAULT_NODE_H, DEFAULT_NODE_W, EDGE_LABEL_ROOM_PAD, MAX_LAYER_WIDTH} from './layoutConstants';
 import {estimateEdgeLabelWidth} from './labelMetrics';
+import {applyFold, rankFolds, resolveWrap, wrapViolations, type FoldCand, type FoldCtx} from './wrapFold';
 
 /**
  * Deterministic layered layout (F8) — a small hand-rolled longest-path layering
@@ -36,11 +37,44 @@ import {estimateEdgeLabelWidth} from './labelMetrics';
 export type LayoutDirection = 'LR' | 'TB';
 export type LayoutSpacing = {x: number; y: number};
 
+/** One per-gap lane point for a split long edge (P1 DUMMY RANKS, t_87028cdf
+ * commit 2): a cut between two consecutive layers, parked at the TARGET's
+ * across-centre so the across move happens inside the EMPTY cut instead of
+ * through a rank that holds nodes. Internal only — never in the language. */
+export type LayoutLanePoint = {x: number; y: number};
+
+/** P3 — the shape directive resolved before layout runs (t_8bcd8886). `rows`
+ *  fixes the fold by hand; `aspect` enumerates fold row-counts and keeps the
+ *  one whose RESULTING ratio is closest to the target (ties -> fewer rows);
+ *  `auto` (bare `layout wrapped`) picks the row count with the ELK ARD-style
+ *  sqrt heuristic over the median card aspect, targeting the band midpoint
+ *  1.2. All three are pure arithmetic — no search over node order. */
+export type LayoutWrap =
+  | {mode: 'rows'; rows: number}
+  | {mode: 'aspect'; aspect: number}
+  | {mode: 'auto'};
+
 export type LayoutOptions = {
   direction?: LayoutDirection;
   spacing?: LayoutSpacing;
   /** Treat top-level `group` nodes as fixed bands (pool / lane) — L3a. */
   bandGroups?: boolean;
+  /** Opt-in (P1): the engine FILLS this map — per-gap cut points for every
+   * forward edge spanning >= 2 layers, keyed by edge id. Absent: the engine
+   * writes nothing and placement is byte-identical (write-nothing contract;
+   * the round-layout2 goldens pin exactly that). */
+  lanes?: Map<string, LayoutLanePoint[]>;
+  /** Opt-in (P3): per-node minimum layer — the authored `rank: N` pin. The
+   * engine raises the node's layer to AT LEAST N (and pushes successors past
+   * it), never pulls anything shallower. */
+  minLayer?: Map<string, number>;
+  /** P3-REPAIR (t_b57828d8): advisory notes from aspect resolution (R5). */
+  notes?: string[];
+  /** Opt-in (P3): fold the FINISHED layered result into rank-rows. The fold
+   * only TRANSLATES whole chunks of the layer sequence — it never re-spaces
+   * the layered algorithm's internal gaps — and it runs before the lane pass
+   * so `lanes` stay in final coordinates. */
+  wrap?: LayoutWrap;
 };
 
 export const isGroupNode = (n: FlowNode) => (n.data as any)?.shape === 'group';
@@ -125,7 +159,13 @@ export function layoutDiagram(nodes: FlowNode[], edges: FlowEdge[], opts: Layout
   if (!nodes.length) return result;
 
   const direction: LayoutDirection = opts.direction ?? 'TB';
-  const spacing: LayoutSpacing = opts.spacing ?? {x: 70, y: 24};
+  /* P3 — `aspect` resolves FIRST (stage 1 spacing tune + stage 2 wrap, the
+   * briefed order) into concrete spacing + a rows wrap; the run below then
+   * executes once with those. Keyless documents and `rows:N` resolve to
+   * themselves untouched. (model/wrapFold.ts owns the machinery.) */
+  const aspectResolved = resolveWrap(nodes, edges, opts, layoutDiagram);
+  const spacing: LayoutSpacing = aspectResolved?.spacing ?? opts.spacing ?? {x: 70, y: 24};
+  const wrap: LayoutWrap | undefined = aspectResolved?.wrap ?? opts.wrap;
 
   // Only layout participants are placed; everything else keeps its position.
   // Default (architecture): top-level nodes only — children of groups follow
@@ -191,6 +231,24 @@ export function layoutDiagram(nodes: FlowNode[], edges: FlowEdge[], opts: Layout
     participants.forEach((n, i) => { if (!layer.has(n.id)) layer.set(n.id, base + i); });
   }
 
+  // ---- P3 rank pins: raise to the authored minimum, then push successors
+  // past the pin until stable (a pin must never place a node before its
+  // predecessors' successors). Raising-only keeps every existing layer honest.
+  if (opts.minLayer) {
+    for (const [id, r] of opts.minLayer) {
+      const cur = layer.get(id);
+      if (cur != null && r > cur) layer.set(id, r);
+    }
+    for (let pass = 0; pass <= participants.length; pass++) {
+      let changed = false;
+      for (const e of forward) {
+        const s = layer.get(e.source), t = layer.get(e.target);
+        if (s != null && t != null && t <= s) { layer.set(e.target, s + 1); changed = true; }
+      }
+      if (!changed) break;
+    }
+  }
+
   // ---- order within layers: barycenter of connected neighbours, 4 sweeps ----
   const byLayer = new Map<number, string[]>();
   const maxLayer = Math.max(...participants.map(n => layer.get(n.id)!));
@@ -241,9 +299,16 @@ export function layoutDiagram(nodes: FlowNode[], edges: FlowEdge[], opts: Layout
   // wrapped layer reads as a block, not a diagonal. ----
   const pos = new Map<string, {x: number; y: number}>();
   let along = 0;
+  // cut[i] = the along-axis coordinate of the EMPTY gap between layer i and
+  // i+1 (after layer i's last wrapped row). Dummy lane points park there.
+  const cut: number[] = [];
+  // P3 fold input: the along-axis span each layer occupies (start, end), so
+  // the fold can chunk the layer sequence without re-running layout.
+  const layerSpan: {start: number; end: number}[] = [];
   for (let i = 0; i <= maxLayer; i++) {
     const rows = byLayer.get(i)!;
-    if (!rows.length) { along += gap; continue; }
+    const spanStart = along;
+    if (!rows.length) { along += gap; cut[i] = along - gap / 2; layerSpan[i] = {start: spanStart, end: along - gap}; continue; }
     const members = rows.map(id => participants.find(t => t.id === id)!);
     const slots = wrapLayer(members.map(spread), spreadGap, MAX_LAYER_WIDTH);
     const rowsInLayer = slots.reduce((a, s) => Math.max(a, s.row), 0) + 1;
@@ -260,6 +325,8 @@ export function layoutDiagram(nodes: FlowNode[], edges: FlowEdge[], opts: Layout
       });
     }
     along += rowsInLayer * thick + (rowsInLayer - 1) * gap + gap;
+    cut[i] = along - gap / 2;
+    layerSpan[i] = {start: spanStart, end: along - gap};
   }
 
   // centre each layer on its own axis for a balanced look
@@ -313,6 +380,116 @@ export function layoutDiagram(nodes: FlowNode[], edges: FlowEdge[], opts: Layout
       is.forEach(id => { const p = pos.get(id); if (p) pos.set(id, {x: p.x + dx, y: p.y + dy}); });
     });
   }
+
+  // ---- P3 WRAP FOLD (t_8bcd8886): fold the FINISHED layered result into
+  // rank-rows — rigid chunk translations with the existing gutter, never a
+  // re-space. model/wrapFold.ts owns it; here only the inputs it needs.
+  // ---- P1 DUMMY RANKS (commit 2): an edge spanning >= 2 layers gets one
+  // lane point per EMPTY gap cut, at the target's across-centre. The router
+  // (edgeRoute.laneRoute) runs the edge through these cuts so the across
+  // move lands in the empty gap instead of flying over a rank that holds
+  // nodes (EVAL F2b: products->items overflew orders for 248 px). Back
+  // edges (removed by feedbackArcs) keep their old route; single-span edges
+  // get nothing. Runs AFTER every position adjustment so the points are in
+  // final coordinates; rounded like node positions for byte-stable output.
+  // A closure so the per-candidate fold loop below can refill after each
+  // trial fold; runs once more after the fold settles.
+  const fillLanes = (): void => {
+    if (!opts.lanes) return;
+    opts.lanes.clear();
+    const tgtAcross = (id: string): number => {
+      const n = participants.find(t => t.id === id)!;
+      const p = pos.get(id)!;
+      return direction === 'LR' ? p.y + height(n) / 2 : p.x + width(n) / 2;
+    };
+    // The rail the edge runs along between its gap cuts must be clear of
+    // every box in the ranks it passes — a rail at the target's across-centre
+    // can sit inside an intermediate rank's column and drive the route
+    // straight through it (TB O-stress auth->pdb through s3/rdb). When the
+    // centre is blocked, shift the rail to the centre of the nearest clear
+    // band on the across axis; deterministic, byte-stable.
+    const railAcross = (id: string, a: number, b: number): number => {
+      const centre = tgtAcross(id);
+      const blocks = participants.filter(t => {
+        const l = layer.get(t.id);
+        return l != null && l > a && l < b && pos.has(t.id);
+      }).map(t => {
+        const q = pos.get(t.id)!;
+        const lo = direction === 'LR' ? q.y : q.x;
+        return {lo, hi: lo + (direction === 'LR' ? height(t) : width(t))};
+      }).sort((m, n2) => m.lo - n2.lo);
+      const clear = (v: number) => blocks.every(bl => v < bl.lo || v > bl.hi);
+      if (clear(centre)) return centre;
+      const merged: {lo: number; hi: number}[] = [];
+      for (const bl of blocks) {
+        const last = merged[merged.length - 1];
+        if (last && bl.lo <= last.hi) last.hi = Math.max(last.hi, bl.hi);
+        else merged.push({...bl});
+      }
+      const gap = Math.max(layerGap, labelGap);
+      const bands: {lo: number; hi: number}[] = [{lo: merged[0].lo - gap, hi: merged[0].lo}];
+      for (let i = 0; i + 1 < merged.length; i++) bands.push({lo: merged[i].hi, hi: merged[i + 1].lo});
+      bands.push({lo: merged[merged.length - 1].hi, hi: merged[merged.length - 1].hi + gap});
+      let best = centre, bestD = Infinity;
+      for (const bd of bands) {
+        if (bd.hi - bd.lo < 3) continue;
+        const mid = Math.min(Math.max(centre, bd.lo + 1.5), bd.hi - 1.5);
+        const d = Math.abs(mid - centre);
+        if (d < bestD) { bestD = d; best = mid; }
+      }
+      return best;
+    };
+    for (const e of forward) {
+      const a = layer.get(e.source), b = layer.get(e.target);
+      if (a == null || b == null || b - a < 2) continue;
+      const rail = railAcross(e.target, a, b);
+      const pts: LayoutLanePoint[] = [];
+      for (let g = a; g < b; g++) {
+        const c = cut[g];
+        if (c == null) continue;
+        pts.push(direction === 'LR'
+          ? {x: Math.round(c), y: Math.round(rail)}
+          : {x: Math.round(rail), y: Math.round(c)});
+      }
+      if (pts.length) opts.lanes.set(e.id, pts);
+    }
+  };
+
+  // ---- P3 WRAP FOLD (t_8bcd8886): fold the FINISHED layered result into
+  // rank-rows — rigid chunk translations with the existing gutter, never a
+  // re-space. model/wrapFold.ts owns it; here only the inputs it needs.
+  if (wrap) {
+    const ctx: FoldCtx = {direction, spreadGap, pos, cut, layerSpan, layerOf: layer, participants, width, height, wrap};
+    const ranked = rankFolds(ctx);
+    const req = wrap.mode === 'rows' ? Math.max(1, Math.min(wrap.rows, layerSpan.length)) : null;
+    // REPAIR-2 (t_9a8d3e89) T2: per-candidate scoring replaces the
+    // all-or-nothing unfold gate. Candidates arrive best-first from
+    // rankFolds; a fold that routes an edge THROUGH a non-endpoint node —
+    // or overlaps boxes — is not a candidate, so restore the unfolded
+    // figure and try the next. The unfolded layout wins only when no fold
+    // is clean, and every discarded explicit request says so on `notes`.
+    const posSnap = new Map(pos);
+    const cutSnap = [...cut];
+    let chosen: FoldCand | null = null;
+    let viol = 0;
+    for (const cand of ranked) {
+      if (cand.R < 2) break; // R=1 is the unfolded figure itself
+      applyFold(ctx, cand);
+      if (!opts.lanes) { chosen = cand; break; } // nothing to measure against
+      fillLanes();
+      const bad = wrapViolations(participants, edges, pos, opts.lanes, width, height);
+      if (bad === 0) { chosen = cand; break; }
+      viol = bad;
+      for (const [id, p] of posSnap) pos.set(id, {...p});
+      for (let g = 0; g < cut.length; g++) cut[g] = cutSnap[g];
+    }
+    if (opts.notes && req != null && (chosen == null || chosen.R !== req)) {
+      const why = viol > 0 ? `${viol} edge${viol === 1 ? '' : 's'} would pass through nodes` : 'that row count does not improve this figure';
+      const kept = chosen ? `rows:${chosen.R}` : 'the unfolded layout';
+      opts.notes.push(`note[gobi/wrap-fold]  rows:${req} — ${why}; kept ${kept} instead`);
+    }
+  }
+  fillLanes();
 
   participants.forEach(n => { const p = pos.get(n.id); if (p) result.set(n.id, {x: Math.round(p.x), y: Math.round(p.y)}); });
   return result;

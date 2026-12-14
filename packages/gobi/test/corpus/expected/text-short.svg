@@ -7,7 +7,7 @@
     --border-strong:#33343a;
     --fg:#e8e8ea;
     --dim:#8a8a92;
-    --dim2:#63636b;
+    --dim2:#84848a;
     --acc:#f54e00;
     --acc-soft:rgba(245, 78, 0, 0.14);
     --sel:#3b82f6;
@@ -28,4 +28,4 @@
     --c-black:#000000;
     --c-white:#ffffff;
   }
-</style><g transform="translate(149,-64)"></g><g data-ar-node="cap" transform="translate(24,24)"><text x="90" y="30.5" font-size="14.5" font-weight="650" fill="#e8e8ea" text-anchor="middle">Diagram: rebalance storm</text></g></svg>
+</style><g transform="translate(149,-64)"></g><g data-ar-node="cap" transform="translate(24,24)"><text x="90" y="30" font-size="14" font-weight="650" fill="#e8e8ea" text-anchor="middle">Diagram: rebalance storm</text></g></svg>

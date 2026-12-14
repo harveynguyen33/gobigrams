@@ -5,4 +5,4 @@ Allow: /
 # (the blog embeds inline SVG instead), so it is listed as no-crawl here too.
 Disallow: /embed
 
-Sitemap: https://gobigrams.tech-goblin.com/sitemap.xml
+Sitemap: https://gobigrams.techgoblin.dev/sitemap.xml

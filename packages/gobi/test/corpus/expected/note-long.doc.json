@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "A long note fits its box",
-  "direction": "TB",
   "nodes": [
     {
       "id": "bad",

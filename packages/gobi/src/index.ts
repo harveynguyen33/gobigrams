@@ -27,9 +27,17 @@ export {
  * package name; they were internal siblings when the core lived in src/gobi. */
 export {getBezierPath, getSmoothStepPath, getStraightPath, Position} from './paths';
 export {GOBI_CARD_TOKENS, GOBI_KIND_ITEM} from './gobiTypes';
+/* P3 (t_8bcd8886) — the shape-directive vocabulary: the attr keys (rank),
+ * the wrap modes and the board-header keys. P4's `gobi_vocabulary` reads
+ * these tables; nothing may accept a key outside them. */
+export {GOBI_ATTR_KEYS, GOBI_LAYOUT_KEYS, GOBI_HEADER_KEYS} from './gobiTypes';
 /* The icon-name vocabulary as PLAIN DATA — the app's lucideIcons registry and
  * the validator both read this ONE list (CORE-STEP1's decoupling). */
 export {ICON_NAMES} from './iconNames';
+/* P4 (t_3e6854d0) — gobi_vocabulary: the language as ONE machine projection of
+ * the registries above; the MCP tool, `gobi vocab --json` and the diagnostics'
+ * legal-attr sets all read this ONE function. */
+export {gobiVocabulary, type GobiVocabulary, type GobiVocabKind} from './vocab';
 export type {
   GobiAst, GobiError, GobiToken, GobiTokenType, GobiNodeKind, GobiNodeStmt,
   GobiEdgeStmt, GobiGroupStmt, GobiMembershipStmt, GobiStatement, GobiAttrs,
@@ -48,13 +56,22 @@ export type {
  * consumer reads a file path out of node_modules. GOBI_CARD_TOKENS above is a
  * DIFFERENT vocabulary — ERD cardinality ('1', 'n', …), not theme tokens. */
 export {renderGobiDocument, type RenderGobiOptions} from './renderSvg';
+export {renderGobiSvg} from './renderGobiSvg';
 export {tableMeasurer, metricKey, metricKeyParts, type GobiMeasureText, type GobiMetrics} from './tableMeasure';
+/* P4 severity policy — the metrics line is a NOTE; --strict-metrics promotes it. */
+export {metricsCoverageNote} from './tableMeasure';
+/* ROUND AF — the exported figure's theme system (FIGURE_THEMES + the
+ * per-figure inline section + the site-level blocks the blog build
+ * generates gobi-theme.css from). No hex is hand-copied anywhere. */
+export {FIGURE_THEMES, FIGURE_THEME_ORDER, FIGURE_HIGHLIGHTS, haloFilter, figureThemeCss, figureThemeSiteCss, figureChipCss, stampFigureRoles, type FigureTheme, type FigureThemeName, type FigureHighlights} from './model/export/figureThemes';
 export {themeBlocks, tokensFromCss} from './themeCss';
 export {EXPORT_TOKENS} from './model/theme';
 /* UNISURF-S1 — the inverse door: BoardDoc → `.gobi` text (the code pane's
  * projection). Sits beside toBoardDoc; the compiler-only bundle stays clean
  * because this module imports no React/Flow runtime — only the registries. */
-export {boardDocToGobi, emittableNodeIds, type BoardDocToGobiResult} from './model/adapterText';
+/* P7 (t_ae65174a) — lossLines: the pane and the MCP board_to_text tool render
+ * the disclosure FROM these strings, never re-spelled (ONE derivation). */
+export {boardDocToGobi, emittableNodeIds, lossLines, type BoardDocToGobiResult, type GobiLossReport, type GobiLossOverride} from './model/adapterText';
 /* UNISURF-S2 — the merge door: fold a compiled text edit back into the live
  * BoardDoc, preserving what the grammar cannot express. */
 export {applyGobiDoc} from './model/mergeGobi';

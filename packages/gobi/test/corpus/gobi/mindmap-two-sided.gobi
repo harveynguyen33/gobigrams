@@ -1,0 +1,15 @@
+board "Gobigrams map"
+kind mindmap
+core = actor "Gobigrams"
+lang = group "language"
+rend = group "render"
+seq = note "sequence"
+swl = note "swimlane"
+rad = note "radial"
+thm = note "themes"
+lang { seq swl }
+rend { rad thm }
+core -> seq
+core -> swl
+core -> rad
+core -> thm

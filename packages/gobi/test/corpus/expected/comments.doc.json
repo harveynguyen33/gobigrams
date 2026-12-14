@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Comment handling",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",

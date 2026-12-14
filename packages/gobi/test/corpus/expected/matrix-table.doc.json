@@ -1,0 +1,96 @@
+{
+  "docVersion": 1,
+  "name": "Tool comparison matrix",
+  "nodes": [
+    {
+      "id": "erds",
+      "kind": "table",
+      "label": "surveyed tools",
+      "color": "cyan",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar",
+          "pk": true
+        },
+        {
+          "name": "matrix_support",
+          "type": "bool"
+        }
+      ],
+      "size": {
+        "w": 250,
+        "h": 170
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "cmp",
+      "kind": "table",
+      "label": "tool comparison",
+      "color": "cyan",
+      "matrix": {
+        "header": [
+          "Option",
+          "mermaid",
+          "d2",
+          "gobigrams"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Runtime",
+              "browser",
+              "cli",
+              "browser"
+            ]
+          },
+          {
+            "cells": [
+              "Sequence diagrams",
+              "yes",
+              "no",
+              "planned"
+            ]
+          },
+          {
+            "cells": [
+              "Rendering"
+            ],
+            "band": true
+          },
+          {
+            "cells": [
+              "Board style",
+              "3x3",
+              "no",
+              "per-board"
+            ]
+          }
+        ]
+      },
+      "size": {
+        "w": 330,
+        "h": 177
+      },
+      "position": {
+        "x": 0,
+        "y": 211
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "erds",
+      "to": "cmp",
+      "fromHandle": "bottom",
+      "toHandle": "top",
+      "label": "F7",
+      "dash": "solid"
+    }
+  ]
+}

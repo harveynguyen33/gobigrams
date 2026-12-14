@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Tables and edges",
-  "direction": "TB",
   "nodes": [
     {
       "id": "users",

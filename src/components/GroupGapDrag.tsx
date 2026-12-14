@@ -48,7 +48,7 @@
  * must not open the canvas insert palette. Locked blocks refuse at
  * pointerdown with the lock grammar's flash and never start a drag.
  */
-import {useRef} from 'react';
+import {useEffect, useRef} from 'react';
 import {useReactFlow, useStore, ViewportPortal} from '@xyflow/react';
 import {unionMembers, selectedLogicalBlock} from '../canvas/groupLogical';
 import {memberSig, paintSig, frameOf} from '../canvas/selectionFrame';
@@ -78,6 +78,22 @@ export function GroupGapDrag({onGesture, threshold}: Props) {
   const painted = usePaintedCardRects(paintKey, useStore(s => s.transform[2]));
   const frame = frameOf(sig, painted);
   const live = useRef(false);
+
+  /* G4-REPAIR (2026-12-12): RF's group wrapper (bbox + GROUP_PAD=16) is a
+     SUPERSET of the painted frame (BOUNDARY_PAD=12); its invisible overhang
+     ring swallowed pane presses ~3px past the frame and kept the block
+     selected. While THIS component is mounted (the block is exactly selected)
+     the wrapper goes transparent, so a press outside the frame reaches the
+     pane and clears, a press inside is ours, and the member wrappers — flat
+     RF v12 siblings — are unaffected. Cleanup restores the wrapper so the
+     UNSELECTED gap stays inert (the D1 amendment's other half). */
+  useEffect(() => {
+    if (!gid) return;
+    const el = document.querySelector(`.react-flow__node[data-id="${gid}"]`) as HTMLElement | null;
+    if (!el) return;
+    el.style.pointerEvents = 'none';
+    return () => { el.style.pointerEvents = ''; };
+  }, [gid]);
 
   /* No block exactly selected (or nothing painted yet): no surface at all —
      the D1 half keeps the gap inert by ABSENCE, not by a listener. */

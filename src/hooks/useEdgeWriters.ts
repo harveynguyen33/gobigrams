@@ -68,6 +68,7 @@ export function useEdgeWriters(ctx: EdgeWritersCtx): {
   setEdgeColorLiteral: (hex: string) => void;
   onCommitLabel: (id: string, label: string) => void;
   onGrow: (id: string, height: number, width?: number) => void;
+  onFit: (id: string, height: number) => void;
   onBend: (id: string, W: Pt, phase: BendPhase, dx: number, dy: number) => void;
   onLabelWrite: (id: string, w: LabelWrite, phase: BendPhase) => void;
 } {
@@ -306,6 +307,24 @@ export function useEdgeWriters(ctx: EdgeWritersCtx): {
     }));
   }, [setNodes]);
 
+  /* P3-24 — TWO-WAY FIT: the renderer proved the current height was written by
+     the fitter (autoFit membership) and re-measured a smaller natural height,
+     so write EXACTLY `height` — both directions, no raise-only guard. onGrow
+     keeps its guard for every other caller; only this writer may lower.
+     Not undoable (AQ15 — settling, not a user edit). */
+  const onFit = useCallback((id: string, height: number) => {
+    setNodes(ns => ns.map(n => {
+      if (n.id !== id) return n;
+      /* an identical write changes style identity but not the box — and the
+         renderer re-checks on re-render, so an unconditional write here loops
+         (measured run 7: Maximum update depth exceeded). Bail on no-op. */
+      if (n.style && String(n.style.height) === String(height)) return n;
+      const style = {...(n.style ?? {})} as Record<string, string | number>;
+      style.height = height;
+      return {...n, style: style as any};
+    }));
+  }, [setNodes]);
+
   /* AQ15 — the global receiver for the renderer's auto-grow reports. */
   useEffect(() => {
     const h = (ev: Event) => {
@@ -315,6 +334,16 @@ export function useEdgeWriters(ctx: EdgeWritersCtx): {
     window.addEventListener('gobi:node-grow', h);
     return () => window.removeEventListener('gobi:node-grow', h);
   }, [onGrow]);
+
+  /* P3-24 — the global receiver for the renderer's two-way fit reports. */
+  useEffect(() => {
+    const h = (ev: Event) => {
+      const {id, height} = (ev as CustomEvent<{id: string; height: number}>).detail;
+      onFit(id, height);
+    };
+    window.addEventListener('gobi:node-fit', h);
+    return () => window.removeEventListener('gobi:node-fit', h);
+  }, [onFit]);
 
 const onBend = useCallback((id: string, W: Pt, phase: BendPhase, dx: number, dy: number) => {
     if (phase === 'start') {
@@ -477,5 +506,5 @@ const onBend = useCallback((id: string, W: Pt, phase: BendPhase, dx: number, dy:
     }));
   }, [pushHistory, setEdges]);
   return {onNodeDrag, onNodeDragStop, updateEdge, setEdgeColorLiteral,
-    onCommitLabel, onGrow, onBend, onLabelWrite};
+    onCommitLabel, onGrow, onFit, onBend, onLabelWrite};
 }

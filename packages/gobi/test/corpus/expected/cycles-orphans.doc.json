@@ -1,7 +1,6 @@
 {
   "docVersion": 1,
   "name": "Cycles and orphans",
-  "direction": "TB",
   "nodes": [
     {
       "id": "a",

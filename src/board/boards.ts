@@ -74,9 +74,9 @@ export const listBoards = async (): Promise<BoardMeta[]> => {
   return server.listBoardsServer();
 };
 
-export const getBoard = async (id: string): Promise<BoardDoc> => {
+export const getBoard = async (id: string, init?: RequestInit): Promise<BoardDoc> => {
   if ((await mode()) === 'local') return await local.getBoard(id) as BoardDoc;
-  return server.getBoardServer(id);
+  return server.getBoardServer(id, init);
 };
 
 /** HISTORY-V2 — the READ half of the save history, delegating by storage
@@ -146,6 +146,9 @@ export const saveBoard = async (doc: {
   /** BOARD-STYLE (2026-11-09) — the board's own table style + density. Absent
    *  keys stay absent; each backend persists the two verbatim. */
   style?: TableStyle; density?: Density;
+  /** GOBI-HEADER (t_dd4a49a6) — the text-authored `direction` header, the
+   *  same contract: absent stays absent, both backends carry it verbatim. */
+  direction?: 'LR' | 'TB';
   /** HISTORY-V1/V3/V4 — the save-intent flag the checkpoint hook reads on
    *  BOTH backends ('pre-restore' bypasses the 120 s sampling gap so the
    *  state being replaced always lands as the auto-shadow; the local branch
